@@ -280,10 +280,16 @@ impl<'a, G: BundleGraph> Packager<'a, G> {
 
     if let NodeKind::Identifier { name } = &node.kind {
       if let Some(app) = self.application.clone() {
-        if name == "Omit" && app.len() >= 2 {
+        // `Omit` and `Pick` of a type whose keys aren't known, such as one that
+        // can't be resolved or a union, are kept as written. Props still take
+        // the filtered type's base, since they unwrap the application.
+        let filter = app.len() >= 2
+          && (matches!(self.key_stack.last(), Some(Key::Props))
+            || merge::has_keys(&app[0], &self.nodes));
+        if name == "Omit" && filter {
           return Rc::new(merge::omit(&app[0], &app[1], &self.nodes));
         }
-        if name == "Pick" && app.len() >= 2 {
+        if name == "Pick" && filter {
           return Rc::new(merge::pick(&app[0], &app[1], &self.nodes));
         }
       }

@@ -136,6 +136,13 @@ mod advanced {
   }
 
   #[test]
+  fn omit_and_pick_of_unknown_keys() {
+    assert_json_snapshot!(package_one(
+      "import {Base} from 'ext';\nexport type Foo = Omit<Base<string>, 'a'>;\nexport type Bar = Pick<Base<string> | {c: string}, 'c'>;\nexport function C(props: Omit<Base<string>, 'a'>): JSX.Element {\n  return null;\n}"
+    ));
+  }
+
+  #[test]
   fn pick() {
     assert_json_snapshot!(package_one(
       "interface Full { a: number; b: string; c: boolean; }\nexport type Sub = Pick<Full, 'a'>;"

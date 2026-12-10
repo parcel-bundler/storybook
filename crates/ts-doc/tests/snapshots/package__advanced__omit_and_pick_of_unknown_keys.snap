@@ -1,0 +1,111 @@
+---
+source: crates/ts-doc/tests/package.rs
+expression: "package_one(\"import {Base} from 'ext';\\nexport type Foo = Omit<Base<string>, 'a'>;\\nexport type Bar = Pick<Base<string> | {c: string}, 'c'>;\\nexport function C(props: Omit<Base<string>, 'a'>): JSX.Element {\\n  return null;\\n}\")"
+---
+{
+  "exports": {
+    "Foo": {
+      "type": "link",
+      "id": "/test/src/index.tsx:Foo"
+    },
+    "Bar": {
+      "type": "link",
+      "id": "/test/src/index.tsx:Bar"
+    },
+    "C": {
+      "type": "component",
+      "id": "/test/src/index.tsx:C",
+      "name": "C",
+      "props": {
+        "type": "identifier",
+        "name": "Base"
+      },
+      "typeParameters": [],
+      "ref": null
+    }
+  },
+  "links": {
+    "/test/src/index.tsx:Foo": {
+      "type": "alias",
+      "id": "/test/src/index.tsx:Foo",
+      "name": "Foo",
+      "value": {
+        "type": "application",
+        "base": {
+          "type": "identifier",
+          "name": "Omit"
+        },
+        "typeParameters": [
+          {
+            "type": "application",
+            "base": {
+              "type": "identifier",
+              "name": "Base"
+            },
+            "typeParameters": [
+              {
+                "type": "string"
+              }
+            ]
+          },
+          {
+            "type": "string",
+            "value": "a"
+          }
+        ]
+      },
+      "typeParameters": []
+    },
+    "/test/src/index.tsx:Bar": {
+      "type": "alias",
+      "id": "/test/src/index.tsx:Bar",
+      "name": "Bar",
+      "value": {
+        "type": "application",
+        "base": {
+          "type": "identifier",
+          "name": "Pick"
+        },
+        "typeParameters": [
+          {
+            "type": "union",
+            "elements": [
+              {
+                "type": "application",
+                "base": {
+                  "type": "identifier",
+                  "name": "Base"
+                },
+                "typeParameters": [
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "c": {
+                    "type": "property",
+                    "name": "c",
+                    "indexType": null,
+                    "value": {
+                      "type": "string"
+                    },
+                    "optional": false,
+                    "default": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "string",
+            "value": "c"
+          }
+        ]
+      },
+      "typeParameters": []
+    }
+  }
+}
