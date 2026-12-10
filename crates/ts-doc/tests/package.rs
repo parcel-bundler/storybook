@@ -157,6 +157,13 @@ mod advanced {
   }
 
   #[test]
+  fn alias_component_props() {
+    assert_json_snapshot!(package_one(
+      "export function A(props: P): JSX.Element {\n  return null;\n}\nexport type P = {x: number};\nexport function B(props: P): JSX.Element {\n  return null;\n}"
+    ));
+  }
+
+  #[test]
   fn circular_interface() {
     assert_json_snapshot!(package_one(
       "export interface Tree {\n  value: number;\n  child: Tree;\n}"
