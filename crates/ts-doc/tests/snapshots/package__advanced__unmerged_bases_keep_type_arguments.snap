@@ -1,0 +1,74 @@
+---
+source: crates/ts-doc/tests/package.rs
+expression: "package_one(\"import {Base} from 'ext';\\ninterface Local { a: number; }\\nexport interface Foo extends Base<string>, Partial<Local> { b: number; }\")"
+---
+{
+  "exports": {
+    "Foo": {
+      "type": "interface",
+      "id": "/test/src/index.tsx:Foo",
+      "name": "Foo",
+      "extends": [
+        {
+          "type": "application",
+          "base": {
+            "type": "identifier",
+            "name": "Base"
+          },
+          "typeParameters": [
+            {
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "type": "application",
+          "base": {
+            "type": "identifier",
+            "name": "Partial"
+          },
+          "typeParameters": [
+            {
+              "type": "link",
+              "id": "/test/src/index.tsx:Local"
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "b": {
+          "type": "property",
+          "name": "b",
+          "indexType": null,
+          "value": {
+            "type": "number"
+          },
+          "optional": false,
+          "default": null
+        }
+      },
+      "typeParameters": []
+    }
+  },
+  "links": {
+    "/test/src/index.tsx:Local": {
+      "type": "interface",
+      "id": "/test/src/index.tsx:Local",
+      "name": "Local",
+      "extends": [],
+      "properties": {
+        "a": {
+          "type": "property",
+          "name": "a",
+          "indexType": null,
+          "value": {
+            "type": "number"
+          },
+          "optional": false,
+          "default": null
+        }
+      },
+      "typeParameters": []
+    }
+  }
+}
