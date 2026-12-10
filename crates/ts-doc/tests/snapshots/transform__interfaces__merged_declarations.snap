@@ -1,0 +1,123 @@
+---
+source: crates/ts-doc/tests/transform.rs
+expression: "transform(\"index\",\n\"interface Q {\\n  q: string;\\n}\\ninterface R {\\n  r: number;\\n}\\n/**\\n * First.\\n * @private\\n */\\nexport interface P<T> extends Q {\\n  a?: T;\\n}\\nexport interface P<T> extends R {\\n  b?: T;\\n}\")"
+---
+{
+  "dependencies": [],
+  "types": [
+    {
+      "type": "string",
+      "value": null
+    },
+    {
+      "type": "interface",
+      "id": "/test/src/index.tsx:Q",
+      "name": "Q",
+      "extends": [],
+      "properties": {
+        "q": {
+          "name": "q",
+          "indexType": null,
+          "value": 0,
+          "optional": false,
+          "isMethod": false,
+          "static": false,
+          "abstract": false,
+          "description": null,
+          "access": null,
+          "selector": null,
+          "default": null
+        }
+      },
+      "typeParameters": [],
+      "description": null,
+      "access": null
+    },
+    {
+      "type": "number",
+      "value": null
+    },
+    {
+      "type": "interface",
+      "id": "/test/src/index.tsx:R",
+      "name": "R",
+      "extends": [],
+      "properties": {
+        "r": {
+          "name": "r",
+          "indexType": null,
+          "value": 2,
+          "optional": false,
+          "isMethod": false,
+          "static": false,
+          "abstract": false,
+          "description": null,
+          "access": null,
+          "selector": null,
+          "default": null
+        }
+      },
+      "typeParameters": [],
+      "description": null,
+      "access": null
+    },
+    {
+      "type": "typeparameter",
+      "name": "T",
+      "constraint": null,
+      "default": null
+    },
+    {
+      "type": "interface",
+      "id": "/test/src/index.tsx:P",
+      "name": "P",
+      "extends": [
+        1,
+        3
+      ],
+      "properties": {
+        "a": {
+          "name": "a",
+          "indexType": null,
+          "value": 4,
+          "optional": true,
+          "isMethod": false,
+          "static": false,
+          "abstract": false,
+          "description": null,
+          "access": "private",
+          "selector": null,
+          "default": null
+        },
+        "b": {
+          "name": "b",
+          "indexType": null,
+          "value": 6,
+          "optional": true,
+          "isMethod": false,
+          "static": false,
+          "abstract": false,
+          "description": null,
+          "access": "private",
+          "selector": null,
+          "default": null
+        }
+      },
+      "typeParameters": [
+        4
+      ],
+      "description": "First.",
+      "access": "private"
+    },
+    {
+      "type": "typeparameter",
+      "name": "T",
+      "constraint": null,
+      "default": null
+    }
+  ],
+  "exports": {
+    "P": 5
+  },
+  "export_all": []
+}

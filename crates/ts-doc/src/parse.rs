@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use swc_core::common::comments::SingleThreadedComments;
 use swc_core::ecma::atoms::Atom as JsWord;
@@ -47,6 +47,7 @@ pub fn parse(path: &Path, code: String) -> API {
     comments: &comments,
     decls: &mut decls,
     path,
+    interfaces: HashSet::new(),
   };
 
   swc_core::common::GLOBALS.set(&Globals::new(), || {
@@ -64,6 +65,9 @@ pub struct Context<'a> {
   pub decls: &'a mut HashMap<Id, TypeId>,
   pub api: &'a mut API,
   pub comments: &'a SingleThreadedComments,
+  /// Names last declared by an interface, which a later declaration of the
+  /// interface in the same scope merges into.
+  interfaces: HashSet<Id>,
 }
 
 impl<'a> Context<'a> {
@@ -77,6 +81,8 @@ impl<'a> Context<'a> {
       return t;
     }
 
+    // Any other declaration, such as a class, replaces an interface.
+    self.interfaces.remove(&id);
     if let Some(&existing) = self.decls.get(&id) {
       let mut ty = ty;
       // Preserve a previous overload's description if this declaration (e.g. a
@@ -93,6 +99,20 @@ impl<'a> Context<'a> {
       self.decls.insert(id.clone(), t);
       t
     }
+  }
+
+  /// Adds an interface declaration, merging it into an earlier declaration of
+  /// the interface in the same scope as TypeScript does.
+  pub fn add_interface(&mut self, id: Id, ty: Type) -> Type {
+    let ty = match self.decls.get(&id) {
+      Some(earlier) if self.interfaces.contains(&id) => {
+        merge_interfaces(self.api.types[earlier.0 as usize].clone(), ty)
+      }
+      _ => ty,
+    };
+    let ty = self.add_decl(id.clone(), ty);
+    self.interfaces.insert(id);
+    ty
   }
 
   pub fn add_type(&mut self, ty: Type) -> TypeId {
@@ -319,6 +339,50 @@ impl<'a> Visit for Context<'a> {
 
   fn visit_decl(&mut self, node: &Decl) {
     node.to_type(self);
+  }
+}
+
+/// Merges `later`, a later declaration of an interface, into `earlier`. Their
+/// members and bases are combined, and a later member replaces an earlier one
+/// of the same name. `earlier`'s type parameters are kept, as TypeScript
+/// requires them to match, and so are its description and access unless
+/// `later` has its own.
+fn merge_interfaces(earlier: Type, later: Type) -> Type {
+  match (earlier, later) {
+    (
+      Type::Interface {
+        id,
+        name,
+        mut extends,
+        mut properties,
+        type_parameters,
+        description,
+        access,
+      },
+      Type::Interface {
+        extends: later_extends,
+        properties: later_properties,
+        description: later_description,
+        access: later_access,
+        ..
+      },
+    ) => {
+      extends.extend(later_extends);
+      properties.extend(later_properties);
+      let mut merged = Type::Interface {
+        id,
+        name,
+        extends,
+        properties,
+        type_parameters,
+        description: later_description.or(description),
+        access: later_access.or(access),
+      };
+      // Marks the later members of a private interface private too.
+      merged.add_docs(JsDocs::default(), None, None);
+      merged
+    }
+    (_, later) => later,
   }
 }
 
