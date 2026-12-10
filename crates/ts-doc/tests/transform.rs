@@ -121,6 +121,14 @@ mod interfaces {
       "import {Foo} from './component';\nexport function Bar(props: Foo) {\n  return null;\n}"
     ));
   }
+
+  #[test]
+  fn merged_declarations() {
+    assert_json_snapshot!(transform(
+      "index",
+      "interface Q {\n  q: string;\n}\ninterface R {\n  r: number;\n}\n/**\n * First.\n * @private\n */\nexport interface P<T> extends Q {\n  a?: T;\n}\nexport interface P<T> extends R {\n  b?: T;\n}"
+    ));
+  }
 }
 
 /// Regression tests for parity fixes against the JS `DocsTransformer`.

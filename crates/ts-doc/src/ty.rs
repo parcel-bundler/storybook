@@ -551,7 +551,7 @@ impl ToType for TsInterfaceDecl {
       description: jsdoc.description,
       access: jsdoc.access,
     };
-    ctx.add_decl(self.id.to_id(), ty)
+    ctx.add_interface(self.id.to_id(), ty)
   }
 }
 
