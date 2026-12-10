@@ -149,6 +149,22 @@ fn collect_string_keys(node: &Node) -> std::collections::HashSet<JsWord> {
   keys
 }
 
+/// Whether `omit` and `pick` can filter `obj`'s keys: it resolves to an
+/// interface or an object type with known properties.
+pub fn has_keys(obj: &Node, nodes: &HashMap<JsWord, NodeRef>) -> bool {
+  match &obj.kind {
+    NodeKind::Link { id } => nodes.get(id).is_some_and(|node| has_keys(node, nodes)),
+    NodeKind::Application { base, .. } => has_keys(base, nodes),
+    NodeKind::Alias { value, .. } => has_keys(value, nodes),
+    NodeKind::Interface { .. }
+    | NodeKind::Object {
+      properties: Some(_),
+      ..
+    } => true,
+    _ => false,
+  }
+}
+
 /// Follows `link`/`application`/`alias` nodes to the underlying value node.
 pub fn resolve_value(obj: &Node, nodes: &HashMap<JsWord, NodeRef>) -> Node {
   match &obj.kind {
