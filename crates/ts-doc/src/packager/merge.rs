@@ -10,7 +10,8 @@ use swc_core::ecma::atoms::Atom as JsWord;
 use super::node::{Node, NodeKind, NodeRef};
 
 /// Flattens an interface (plus its `extends` chain) into a single interface with
-/// all inherited properties inlined. Non-interface `extends` are preserved.
+/// all inherited properties inlined. Non-interface `extends` are preserved as
+/// written, with their type arguments.
 pub fn merge_interface(node: &Node) -> Node {
   // Unwrap generic applications and aliases to reach the interface.
   let obj = match &node.kind {
@@ -40,7 +41,7 @@ pub fn merge_interface(node: &Node) -> Node {
     if let NodeKind::Interface { properties, .. } = &m.kind {
       merge_props(&mut merged, properties);
     } else {
-      exts.push(Rc::new(m));
+      exts.push(Rc::clone(ext));
     }
   }
 

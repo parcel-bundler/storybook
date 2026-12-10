@@ -129,6 +129,13 @@ mod advanced {
   }
 
   #[test]
+  fn unmerged_bases_keep_type_arguments() {
+    assert_json_snapshot!(package_one(
+      "import {Base} from 'ext';\ninterface Local { a: number; }\nexport interface Foo extends Base<string>, Partial<Local> { b: number; }"
+    ));
+  }
+
+  #[test]
   fn omit() {
     assert_json_snapshot!(package_one(
       "interface Full { a: number; b: string; c: boolean; }\nexport type Sub = Omit<Full, 'a' | 'b'>;"
