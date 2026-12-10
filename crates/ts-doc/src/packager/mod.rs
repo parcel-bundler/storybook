@@ -221,11 +221,9 @@ impl<'a, G: BundleGraph> Packager<'a, G> {
         }
         // As with interfaces, also fast-path the inlined (`props`) form for
         // non-generic aliases: `nodes[id]` already holds the fully-walked alias,
-        // so its `value` can be reused directly instead of re-walking.
-        if type_parameters.is_empty() {
-          if let NodeKind::Alias { value, .. } = &cached.kind {
-            return Rc::clone(value);
-          }
+        // so it can be reused directly instead of re-walking.
+        if type_parameters.is_empty() && matches!(cached.kind, NodeKind::Alias { .. }) {
+          return Rc::clone(cached);
         }
       }
     }
@@ -304,9 +302,11 @@ impl<'a, G: BundleGraph> Packager<'a, G> {
       }
     }
 
-    if let NodeKind::Alias { id, value, .. } = &node.kind {
+    if let NodeKind::Alias { id, .. } = &node.kind {
+      // Inlined as `props`, an alias stays an alias node rather than its bare
+      // value, so its id still says which declaration the props come from.
       if key == Key::Props {
-        return Rc::clone(value);
+        return Rc::new(node);
       }
       let id = id.clone();
       let node = Rc::new(node);

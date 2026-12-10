@@ -1,0 +1,91 @@
+---
+source: crates/ts-doc/tests/package.rs
+expression: "package_one(\"export function A(props: P): JSX.Element {\\n  return null;\\n}\\nexport type P = {x: number};\\nexport function B(props: P): JSX.Element {\\n  return null;\\n}\")"
+---
+{
+  "exports": {
+    "A": {
+      "type": "component",
+      "id": "/test/src/index.tsx:A",
+      "name": "A",
+      "props": {
+        "type": "alias",
+        "id": "/test/src/index.tsx:P",
+        "name": "P",
+        "value": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "property",
+              "name": "x",
+              "indexType": null,
+              "value": {
+                "type": "number"
+              },
+              "optional": false,
+              "default": null
+            }
+          }
+        },
+        "typeParameters": []
+      },
+      "typeParameters": [],
+      "ref": null
+    },
+    "P": {
+      "type": "link",
+      "id": "/test/src/index.tsx:P"
+    },
+    "B": {
+      "type": "component",
+      "id": "/test/src/index.tsx:B",
+      "name": "B",
+      "props": {
+        "type": "alias",
+        "id": "/test/src/index.tsx:P",
+        "name": "P",
+        "value": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "property",
+              "name": "x",
+              "indexType": null,
+              "value": {
+                "type": "number"
+              },
+              "optional": false,
+              "default": null
+            }
+          }
+        },
+        "typeParameters": []
+      },
+      "typeParameters": [],
+      "ref": null
+    }
+  },
+  "links": {
+    "/test/src/index.tsx:P": {
+      "type": "alias",
+      "id": "/test/src/index.tsx:P",
+      "name": "P",
+      "value": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "property",
+            "name": "x",
+            "indexType": null,
+            "value": {
+              "type": "number"
+            },
+            "optional": false,
+            "default": null
+          }
+        }
+      },
+      "typeParameters": []
+    }
+  }
+}
