@@ -1,0 +1,225 @@
+name: publish-tsdiffer
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish staged @parcel/tsdiffer packages to npm
+        required: false
+        default: false
+        type: boolean
+      tag:
+        description: Optional npm dist-tag override (defaults to latest or prerelease identifier)
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test tsdiffer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: tsdiffer-test
+
+      - name: Check formatting and lints
+        run: |
+          cargo fmt -p tsdiffer -- --check
+          cargo clippy -p tsdiffer --no-deps --all-targets -- -D warnings
+
+      - name: Run Rust and Node tests
+        run: |
+          cargo test -p tsdiffer
+          node --test crates/tsdiffer/scripts/*.test.mjs
+
+  build:
+    name: Build (${{ matrix.suffix }})
+    needs: test
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suffix: darwin-arm64
+            target: aarch64-apple-darwin
+            runner: macos-latest
+            builder: native
+            exe: tsdiff
+          - suffix: darwin-x64
+            target: x86_64-apple-darwin
+            runner: macos-latest
+            builder: native
+            exe: tsdiff
+          - suffix: win32-x64-msvc
+            target: x86_64-pc-windows-msvc
+            runner: windows-latest
+            builder: native
+            exe: tsdiff.exe
+          - suffix: linux-x64-gnu
+            target: x86_64-unknown-linux-gnu
+            zig_target: x86_64-unknown-linux-gnu.2.26
+            runner: ubuntu-latest
+            builder: zig
+            exe: tsdiff
+          - suffix: linux-arm64-gnu
+            target: aarch64-unknown-linux-gnu
+            zig_target: aarch64-unknown-linux-gnu.2.26
+            runner: ubuntu-latest
+            builder: zig
+            exe: tsdiff
+          - suffix: linux-x64-musl
+            target: x86_64-unknown-linux-musl
+            zig_target: x86_64-unknown-linux-musl
+            runner: ubuntu-latest
+            builder: zig
+            exe: tsdiff
+          - suffix: linux-arm64-musl
+            target: aarch64-unknown-linux-musl
+            zig_target: aarch64-unknown-linux-musl
+            runner: ubuntu-latest
+            builder: zig
+            exe: tsdiff
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: tsdiffer-${{ matrix.target }}
+
+      # Cross-compile Linux targets with Zig so glibc builds target glibc 2.26.
+      - name: Install Zig
+        if: ${{ matrix.builder == 'zig' }}
+        uses: goto-bus-stop/setup-zig@v1
+        with:
+          version: 0.14.0
+
+      - name: Install cargo-zigbuild
+        if: ${{ matrix.builder == 'zig' }}
+        uses: taiki-e/install-action@v2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          tool: cargo-zigbuild
+
+      - name: Build tsdiff
+        shell: bash
+        env:
+          BUILDER: ${{ matrix.builder }}
+          TARGET: ${{ matrix.target }}
+          ZIG_TARGET: ${{ matrix.zig_target }}
+        run: |
+          set -euo pipefail
+          if [ "$BUILDER" = 'zig' ]; then
+            cargo zigbuild --release -p tsdiffer --bin tsdiff --target "$ZIG_TARGET"
+          else
+            cargo build --release -p tsdiffer --bin tsdiff --target "$TARGET"
+          fi
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: tsdiff-bin-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/${{ matrix.exe }}
+          if-no-files-found: error
+
+  stage:
+    name: Stage and pack npm packages
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Download built binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: tsdiff-bin-*
+          path: dist-bins
+
+      - name: Place binaries under target/<triple>/release
+        shell: bash
+        run: |
+          set -euo pipefail
+          for dir in dist-bins/tsdiff-bin-*; do
+            triple="${dir#dist-bins/tsdiff-bin-}"
+            mkdir -p "target/$triple/release"
+            mv "$dir"/* "target/$triple/release/"
+          done
+
+      - name: Stage platform and wrapper packages
+        run: node crates/tsdiffer/scripts/build-npm-packages.mjs --no-build
+
+      - name: Smoke-test staged Linux x64 binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          NODE_PATH="$PWD/crates/tsdiffer/npm" node crates/tsdiffer/npm/@parcel/tsdiffer/bin/tsdiff --version
+
+      # Pack tarballs here so executable permissions are sealed inside the .tgz
+      # headers before transferring artifacts to the publish job.
+      - name: Pack npm tarballs
+        run: node crates/tsdiffer/scripts/publish-npm-packages.mjs --pack-dir=crates/tsdiffer/npm-tarballs
+
+      - name: Dry-run npm publish
+        env:
+          TAG: ${{ inputs.tag }}
+        run: node crates/tsdiffer/scripts/publish-npm-packages.mjs --dir=crates/tsdiffer/npm-tarballs --dry-run --tag "$TAG"
+
+      - name: Upload packed npm tarballs
+        uses: actions/upload-artifact@v4
+        with:
+          name: tsdiffer-npm-tarballs
+          path: crates/tsdiffer/npm-tarballs/*.tgz
+          if-no-files-found: error
+
+  publish:
+    name: Publish to npm
+    needs: stage
+    if: ${{ inputs.publish }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted publishing (OIDC provenance) requires npm 11.5.1 or later.
+      - name: Update npm
+        run: npm install -g npm@latest
+
+      - name: Download packed npm tarballs
+        uses: actions/download-artifact@v4
+        with:
+          name: tsdiffer-npm-tarballs
+          path: crates/tsdiffer/npm-tarballs
+
+      - name: Publish platform packages then wrapper
+        env:
+          TAG: ${{ inputs.tag }}
+        run: node crates/tsdiffer/scripts/publish-npm-packages.mjs --dir=crates/tsdiffer/npm-tarballs --tag "$TAG"

@@ -21,8 +21,10 @@ npx tsdiff inspect --repo-root /path/to/staged-workspace
 
 The `@parcel/tsdiffer` npm package is a zero-dependency Node launcher that runs
 the matching per-platform `optionalDependency` binary
-(`@parcel/tsdiffer-darwin-arm64`, `@parcel/tsdiffer-linux-x64-gnu`,
-`@parcel/tsdiffer-linux-x64-musl`, …; no Windows binary yet).
+(`@parcel/tsdiffer-darwin-arm64`, `@parcel/tsdiffer-darwin-x64`,
+`@parcel/tsdiffer-win32-x64-msvc`, `@parcel/tsdiffer-linux-x64-gnu`,
+`@parcel/tsdiffer-linux-arm64-gnu`, `@parcel/tsdiffer-linux-x64-musl`,
+`@parcel/tsdiffer-linux-arm64-musl`).
 
 To build from source in this repository:
 
@@ -276,17 +278,25 @@ pre-built workspace required).
 
 ## Releasing
 
-`scripts/build-npm-packages.mjs` cross-compiles and stages
-`npm/@parcel/tsdiffer-<platform>/` and the `npm/@parcel/tsdiffer/` wrapper
-(platform matrix lives in `TARGETS` at the top of that script):
+`.github/workflows/publish-tsdiffer.yaml` tests `tsdiffer`, cross-compiles all 7
+platform targets (using `cargo-zigbuild` with glibc 2.26 for Linux glibc),
+stages and packs `.tgz` tarballs, and publishes platform packages before the
+wrapper via npm OIDC trusted publishing when dispatched with `publish: true`.
+
+For local staging or publishing:
 
 ```sh
 node scripts/build-npm-packages.mjs             # build all targets
+node scripts/build-npm-packages.mjs --zigbuild  # use cargo-zigbuild (glibc 2.26) on Linux
 node scripts/build-npm-packages.mjs --targets=darwin-arm64
 node scripts/build-npm-packages.mjs --no-build  # stage prebuilt CI artifacts
+node scripts/publish-npm-packages.mjs --dry-run # verify publish order and tarball contents
 ```
 
-**Publish the platform packages before the wrapper.** The wrapper lists them in
-`optionalDependencies`, and a missing package on npm is a hard install failure
-in Yarn. The checked-in `package.json` stays `private: true` with no
-`optionalDependencies` for the same reason.
+**Publish the platform packages before the wrapper.** The wrapper lists all
+targets in `optionalDependencies`, and a missing package on npm is a hard
+install failure in Yarn. `publish-npm-packages.mjs` enforces that ordering,
+refuses to publish the wrapper if any platform package is missing, and skips
+versions that are already published so partial runs can be retried. The
+checked-in `package.json` stays `private: true` with no `optionalDependencies`
+for the same reason.

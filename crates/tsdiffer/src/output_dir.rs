@@ -8,7 +8,9 @@ pub fn clear_output_dir(out: &Path, roots: &[&Path]) -> Result<()> {
     return Ok(());
   }
   let cwd = std::env::current_dir().ok();
-  let home = std::env::var_os("HOME").map(PathBuf::from);
+  let home = std::env::var_os("HOME")
+    .or_else(|| std::env::var_os("USERPROFILE"))
+    .map(PathBuf::from);
   let keep = roots
     .iter()
     .copied()

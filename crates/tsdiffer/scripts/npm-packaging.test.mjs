@@ -7,7 +7,20 @@ import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 
-import {TARGETS, selectedTargets, stagePackages} from './build-npm-packages.mjs';
+import {
+  TARGETS,
+  cargoBuildArgs,
+  parseCliArgs,
+  selectedTargets,
+  stagePackages
+} from './build-npm-packages.mjs';
+import {
+  discoverStagedPackages,
+  distTag,
+  parsePublishArgs,
+  publishOrder,
+  publishPackages
+} from './publish-npm-packages.mjs';
 
 const require = createRequire(import.meta.url);
 const CRATE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -102,8 +115,9 @@ test('bin/tsdiff resolves local release then debug builds and forwards args/exit
   assert.equal(fromRelease.stdout.trim(), 'release:--version');
 });
 
-test('selectedTargets defaults to all targets, filters subsets, and rejects unknown names', () => {
+test('selectedTargets and parseCliArgs validate targets and reject unknown flags', () => {
   assert.deepEqual(selectedTargets([]), TARGETS);
+  assert.ok(TARGETS.some(t => t.suffix === 'win32-x64-msvc'));
   assert.deepEqual(
     selectedTargets(['--targets=darwin-arm64,linux-x64-musl']).map(t => t.suffix),
     ['darwin-arm64', 'linux-x64-musl']
@@ -112,9 +126,43 @@ test('selectedTargets defaults to all targets, filters subsets, and rejects unkn
     () => selectedTargets(['--targets=darwin-arm64,plan9-mips']),
     /unknown target\(s\): plan9-mips/
   );
+  assert.throws(() => selectedTargets(['--targets=']), /requires at least one target/);
+  assert.throws(() => parseCliArgs(['--unknown-flag']), /unknown argument: --unknown-flag/);
+  assert.equal(parseCliArgs(['--help']).help, true);
 });
 
-test('stagePackages stages all platform packages and wrapper metadata cleanly', t => {
+test('cargoBuildArgs applies zigbuild and glibc 2.26 only to Linux zig targets', () => {
+  const linuxGnu = TARGETS.find(t => t.suffix === 'linux-x64-gnu');
+  const linuxMusl = TARGETS.find(t => t.suffix === 'linux-arm64-musl');
+  const darwin = TARGETS.find(t => t.suffix === 'darwin-arm64');
+  const win32 = TARGETS.find(t => t.suffix === 'win32-x64-msvc');
+
+  assert.deepEqual(cargoBuildArgs(linuxGnu, {zigbuild: true}), [
+    'zigbuild',
+    '--release',
+    '-p',
+    'tsdiffer',
+    '--bin',
+    'tsdiff',
+    '--target',
+    'x86_64-unknown-linux-gnu.2.26'
+  ]);
+  assert.deepEqual(cargoBuildArgs(linuxMusl, {zigbuild: true}), [
+    'zigbuild',
+    '--release',
+    '-p',
+    'tsdiffer',
+    '--bin',
+    'tsdiff',
+    '--target',
+    'aarch64-unknown-linux-musl'
+  ]);
+  assert.equal(cargoBuildArgs(linuxGnu, {zigbuild: false})[0], 'build');
+  assert.equal(cargoBuildArgs(darwin, {zigbuild: true})[0], 'build');
+  assert.equal(cargoBuildArgs(win32, {zigbuild: true})[0], 'build');
+});
+
+test('stagePackages stages all platform packages including win32 and LICENSE files', t => {
   const tmp = makeTempDir(t);
   const fakeWorkspace = path.join(tmp, 'workspace');
   const outDir = path.join(tmp, 'npm');
@@ -122,7 +170,8 @@ test('stagePackages stages all platform packages and wrapper metadata cleanly', 
   fs.writeFileSync(path.join(fakeWorkspace, 'LICENSE'), 'MIT\n');
 
   for (const target of TARGETS) {
-    const bin = path.join(fakeWorkspace, 'target', target.rust, 'release', 'tsdiff');
+    const exe = target.os === 'win32' ? 'tsdiff.exe' : 'tsdiff';
+    const bin = path.join(fakeWorkspace, 'target', target.rust, 'release', exe);
     fs.mkdirSync(path.dirname(bin), {recursive: true});
     fs.writeFileSync(bin, `fake-${target.suffix}`);
   }
@@ -139,6 +188,7 @@ test('stagePackages stages all platform packages and wrapper metadata cleanly', 
   assert.equal(result.platformPackages.length, TARGETS.length);
 
   for (const target of TARGETS) {
+    const exe = target.os === 'win32' ? 'tsdiff.exe' : 'tsdiff';
     const pkgName = `@parcel/tsdiffer-${target.suffix}`;
     const pkgDir = path.join(outDir, pkgName);
     const pkgJson = JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8'));
@@ -152,13 +202,14 @@ test('stagePackages stages all platform packages and wrapper metadata cleanly', 
       assert.equal(pkgJson.libc, undefined);
     }
     assert.equal(pkgJson.preferUnplugged, true);
-    assert.deepEqual(pkgJson.files, ['tsdiff']);
+    assert.deepEqual(pkgJson.files, [exe]);
 
-    const stagedBin = path.join(pkgDir, 'tsdiff');
+    const stagedBin = path.join(pkgDir, exe);
     assert.equal(fs.readFileSync(stagedBin, 'utf8'), `fake-${target.suffix}`);
-    if (process.platform !== 'win32') {
+    if (process.platform !== 'win32' && target.os !== 'win32') {
       assert.notEqual(fs.statSync(stagedBin).mode & 0o111, 0);
     }
+    assert.ok(fs.existsSync(path.join(pkgDir, 'LICENSE')));
   }
 
   const wrapperDir = path.join(outDir, '@parcel/tsdiffer');
@@ -174,6 +225,34 @@ test('stagePackages stages all platform packages and wrapper metadata cleanly', 
   assert.ok(fs.existsSync(path.join(wrapperDir, 'bin', 'tsdiff')));
   assert.ok(fs.existsSync(path.join(wrapperDir, 'README.md')));
   assert.ok(fs.existsSync(path.join(wrapperDir, 'LICENSE')));
+});
+
+test('partial --targets staging keeps full optionalDependencies and warns against publishing', t => {
+  const tmp = makeTempDir(t);
+  const fakeWorkspace = path.join(tmp, 'workspace');
+  const outDir = path.join(tmp, 'npm');
+  const bin = path.join(fakeWorkspace, 'target', 'aarch64-apple-darwin', 'release', 'tsdiff');
+  fs.mkdirSync(path.dirname(bin), {recursive: true});
+  fs.writeFileSync(bin, 'fake-darwin-arm64');
+
+  const logs = [];
+  stagePackages({
+    crateDir: CRATE_DIR,
+    workspaceRoot: fakeWorkspace,
+    outDir,
+    argv: ['--no-build', '--targets=darwin-arm64'],
+    log: msg => logs.push(msg)
+  });
+
+  const wrapperPkg = JSON.parse(
+    fs.readFileSync(path.join(outDir, '@parcel', 'tsdiffer', 'package.json'), 'utf8')
+  );
+  assert.equal(Object.keys(wrapperPkg.optionalDependencies).length, TARGETS.length);
+  assert.ok(logs.some(line => /Warning: staged 1 of \d+ platform packages/.test(line)));
+  assert.throws(
+    () => publishOrder(discoverStagedPackages(outDir)),
+    /missing staged platform package\(s\)/
+  );
 });
 
 test('stagePackages fails clearly when a binary is missing under --no-build', t => {
@@ -192,6 +271,67 @@ test('stagePackages fails clearly when a binary is missing under --no-build', t 
       }),
     /missing binary for darwin-arm64/
   );
+});
+
+test('publish-npm-packages derives dist-tags, orders platforms first, skips published, and packs tarballs', t => {
+  assert.equal(distTag('0.1.0'), 'latest');
+  assert.equal(distTag('0.1.0-alpha.1'), 'alpha');
+  assert.equal(distTag('0.1.0-rc.2'), 'rc');
+  assert.equal(distTag('0.1.0', 'next'), 'next');
+  assert.throws(() => parsePublishArgs(['--bogus']), /unknown argument: --bogus/);
+
+  const tmp = makeTempDir(t);
+  const fakeWorkspace = path.join(tmp, 'workspace');
+  const outDir = path.join(tmp, 'npm');
+  fs.mkdirSync(fakeWorkspace, {recursive: true});
+  fs.writeFileSync(path.join(fakeWorkspace, 'LICENSE'), 'MIT\n');
+
+  for (const target of TARGETS) {
+    const exe = target.os === 'win32' ? 'tsdiff.exe' : 'tsdiff';
+    const bin = path.join(fakeWorkspace, 'target', target.rust, 'release', exe);
+    fs.mkdirSync(path.dirname(bin), {recursive: true});
+    fs.writeFileSync(bin, `fake-${target.suffix}`);
+  }
+
+  stagePackages({
+    crateDir: CRATE_DIR,
+    workspaceRoot: fakeWorkspace,
+    outDir,
+    argv: ['--no-build'],
+    log: () => {}
+  });
+
+  const publishedCalls = [];
+  const result = publishPackages({
+    argv: [`--dir=${outDir}`, '--tag=canary'],
+    isPublishedFn: name => name === '@parcel/tsdiffer-darwin-arm64',
+    publishFn: (target, tag, dryRun) => publishedCalls.push({target, tag, dryRun}),
+    log: () => {}
+  });
+
+  assert.equal(result.skipped.length, 1);
+  assert.match(result.skipped[0], /^@parcel\/tsdiffer-darwin-arm64@/);
+  assert.equal(result.published.length, TARGETS.length);
+  assert.match(result.published[result.published.length - 1], /^@parcel\/tsdiffer@/);
+  assert.ok(publishedCalls.every(call => call.tag === 'canary' && call.dryRun === false));
+
+  // Verify real tarball packing and discovery from packed .tgz files.
+  const tarDir = path.join(tmp, 'tarballs');
+  const packed = publishPackages({
+    argv: [`--dir=${outDir}`, `--pack-dir=${tarDir}`],
+    packFn: (pkgDir, destDir) =>
+      spawnSync('npm', ['pack', pkgDir, '--pack-destination', destDir], {
+        encoding: 'utf8',
+        stdio: 'pipe'
+      }),
+    log: () => {}
+  });
+  assert.equal(packed.packed.length, TARGETS.length + 1);
+
+  const tarPackages = publishOrder(discoverStagedPackages(tarDir));
+  assert.equal(tarPackages.length, TARGETS.length + 1);
+  assert.equal(tarPackages[tarPackages.length - 1].pkg.name, '@parcel/tsdiffer');
+  assert.ok(tarPackages.every(item => item.target.endsWith('.tgz')));
 });
 
 test('staged wrapper resolves and executes its staged platform package binary', t => {
