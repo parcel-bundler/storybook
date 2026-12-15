@@ -95,7 +95,7 @@ Each snapshot produced by `get-api` records a `meta` object:
 
 ```json
 {
-  "schema": 2,
+  "schema": 1,
   "tsDoc": "<extractor-revision>",
   "health": {
     "exports": 12,

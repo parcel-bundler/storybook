@@ -12,7 +12,7 @@ use crate::link_ids::append_member;
 use crate::ts_doc_adapter::TS_DOC_REV;
 
 /// Extraction schema version; bump whenever extraction output changes without a ts-doc rev bump.
-pub const SCHEMA: u32 = 2;
+pub const SCHEMA: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
