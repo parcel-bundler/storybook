@@ -232,7 +232,7 @@ function stagePlatformPackage(manifest, workspaceRoot, outDir, target, binary, e
     os: [target.os],
     cpu: [target.cpu],
     ...(target.libc ? {libc: [target.libc]} : {}),
-    // Keep binary unpacked on disk under Yarn PnP.
+    // Keep binary unpacked on disk under PnP package managers.
     preferUnplugged: true,
     files: [executable]
   });

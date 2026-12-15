@@ -442,7 +442,7 @@ fn extract_packages_bails_on_missing_declared_types() {
       result.expect_err("expected extract_packages to bail on a missing declared types entry");
     assert_eq!(
       err.to_string(),
-      "Missing declarations for @fix/incomplete: its declaration file `dist/types/index.d.ts` does not exist. Provide a Yarn workspace of publish-ready packages.",
+      "Missing declarations for @fix/incomplete: its declaration file `dist/types/index.d.ts` does not exist. Provide a workspace of publish-ready packages.",
       "{manifest}"
     );
   }

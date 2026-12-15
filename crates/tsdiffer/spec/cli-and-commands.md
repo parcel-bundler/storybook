@@ -93,6 +93,6 @@ Collects environment and workspace diagnostics as JSON for debugging discrepanci
 
 **Collected fields:**
 
-- Tooling and runtime metadata (OS/arch, binary/extractor stamp, Node/npm/Yarn versions when available).
+- Tooling and runtime metadata (OS/arch, binary/extractor stamp, Node/npm versions when available).
 - Git state (branch, HEAD commit, working tree status when inside a git repository).
 - Discovered configuration and per-package declaration entry resolution status and workspace dependency resolution summary.

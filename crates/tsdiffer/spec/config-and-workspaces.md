@@ -46,15 +46,13 @@ Workspace discovery enumerates packages under a repository root.
 
 ### Discovery Order
 
-1. **Yarn workspaces (primary when Yarn is present):**
-   If `yarn.lock` or `.yarnrc.yml` exists at the repository root, `tsdiff` invokes `yarn workspaces list --json` in the repository root and parses each newline-delimited JSON object's `location` field, skipping the root entry `.`.
-2. **Glob fallback:**
-   If neither Yarn marker exists, or if the Yarn command fails or yields no workspace locations, `tsdiff` expands workspace glob patterns determined in priority order:
-   1. `workspaces` from `tsdiff.json` (if configured).
-   2. `workspaces` from the root `package.json`, accepting either a string array (`["packages/*"]`) or an object with a `packages` array (`{"packages": ["packages/*"]}`).
-   3. `packages:` list entries from `pnpm-workspace.yaml` at the repository root.
-   4. `["packages/*", "packages/*/*"]` if a `packages/` directory exists at the repository root.
-   5. `["."]` (single-package repository).
+`tsdiff` enumerates packages in-process by expanding workspace glob patterns determined in priority order (without shelling out to any package manager):
+
+1. `workspaces` from `tsdiff.json` (if configured).
+2. `workspaces` from the root `package.json`, accepting either a string array (`["packages/*"]`) or an object with a `packages` array (`{"packages": ["packages/*"]}`).
+3. `packages:` list entries from `pnpm-workspace.yaml` at the repository root.
+4. `["packages/*", "packages/*/*"]` if a `packages/` directory exists at the repository root.
+5. `["."]` (single-package repository).
 
 ### Pattern Semantics and Filtering
 

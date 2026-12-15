@@ -80,7 +80,7 @@ fn prepare(entry: &PackageEntry) -> Result<Prepared> {
   match found {
     TypesEntry::Found(path) => Ok(Prepared::Ready(path, warnings)),
     TypesEntry::Missing(reason) => bail!(
-      "Missing declarations for {}: {reason}. Provide a Yarn workspace of publish-ready packages.",
+      "Missing declarations for {}: {reason}. Provide a workspace of publish-ready packages.",
       entry.name
     ),
     TypesEntry::Absent(reason) => Ok(Prepared::Skip(reason)),

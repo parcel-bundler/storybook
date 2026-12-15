@@ -24,7 +24,7 @@ enum Commands {
   /// workspace for the first time.
   #[command(name = "inspect")]
   Inspect {
-    /// Root of the Yarn workspace to inspect.
+    /// Root of the workspace to inspect.
     #[arg(long, default_value = ".")]
     repo_root: PathBuf,
 

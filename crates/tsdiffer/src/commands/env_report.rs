@@ -44,7 +44,6 @@ struct EnvReport {
 struct ToolVersions {
   node: Option<String>,
   npm: Option<String>,
-  yarn: Option<String>,
   rustc: Option<String>,
   os: Option<String>,
 }
@@ -138,12 +137,12 @@ fn short_summary(r: &EnvReport) -> String {
   let g = &r.git;
   let s = &r.summary;
   format!(
-    "node={}  yarn={}  rustc={}\n\
+    "node={}  npm={}  rustc={}\n\
          git HEAD={}  branch={}  dirty files={}\n\
          packages: {} total, {} public, {} with types entry, {} with types on disk, \
          {} missing declared types, {} unresolved workspace deps",
     t.node.as_deref().unwrap_or("?"),
-    t.yarn.as_deref().unwrap_or("?"),
+    t.npm.as_deref().unwrap_or("?"),
     t.rustc.as_deref().unwrap_or("?"),
     g.head_sha.as_deref().unwrap_or("?"),
     g.branch.as_deref().unwrap_or("?"),
@@ -161,7 +160,6 @@ fn collect_tool_versions(repo_root: &Path) -> ToolVersions {
   ToolVersions {
     node: first_line(run_capture("node", &["--version"], repo_root).ok()),
     npm: first_line(run_capture("npm", &["--version"], repo_root).ok()),
-    yarn: first_line(run_capture("yarn", &["--version"], repo_root).ok()),
     rustc: first_line(run_capture("rustc", &["--version"], repo_root).ok()),
     os: Some(format!(
       "{} {}",
@@ -288,7 +286,7 @@ fn inspect_workspace_deps(
       if !workspace_names.contains(dep_name) {
         continue;
       }
-      // Walk upward because Yarn workspaces hoist dependencies to the root node_modules.
+      // Walk upward because workspaces hoist dependencies to the root node_modules.
       let (lookup_path, resolved) = resolve_node_style(pkg_dir, dep_name);
       let is_workspace_symlink = resolved
         .as_ref()

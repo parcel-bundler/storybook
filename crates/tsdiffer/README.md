@@ -1,8 +1,8 @@
 # @parcel/tsdiffer (`tsdiff`)
 
-TypeScript API extraction and diffing for Yarn workspaces of publish-ready packages.
+TypeScript API extraction and diffing for workspaces of publish-ready packages.
 
-Point `--repo-root` at a Yarn workspace whose packages already contain their
+Point `--repo-root` at a workspace whose packages already contain their
 publishable `.d.ts` files (matching what ships to npm), and tsdiff discovers the
 packages, extracts each package's public type surface via the embedded `ts-doc`
 crate (Parcel's `@parcel/transformer-ts-doc` Rust extractor), and diffs two
@@ -38,13 +38,13 @@ TypeScript, or Parcel runtime.
 
 ## Input contract
 
-tsdiff expects a **Yarn workspace of publish-ready packages**:
+tsdiff expects a **workspace of publish-ready packages**:
 
-| Requirement         | Details                                                                                                                                                                                                 |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Workspace discovery | `yarn workspaces list --json` when `yarn.lock` or `.yarnrc.yml` is present; otherwise `package.json#workspaces`, then `pnpm-workspace.yaml` (`packages:`), then `packages/*` + `packages/*/*`, then `.` |
-| Declarations entry  | Resolved like an import of the package itself: `exports["."]`, or without `exports`, `typings` / `types` / `main`, then `index.d.ts`                                                                    |
-| Dependencies        | Workspace packages and external dependencies reachable via `node_modules/` (standard Node upward resolution)                                                                                            |
+| Requirement         | Details                                                                                                                                      |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace discovery | Pure-Rust glob expansion: `tsdiff.json#workspaces`, then `package.json#workspaces`, then `pnpm-workspace.yaml`, then `packages/*` + `packages/*/*`, then `.` |
+| Declarations entry  | Resolved like an import of the package itself: `exports["."]`, or without `exports`, `typings` / `types` / `main`, then `index.d.ts`         |
+| Dependencies        | Workspace packages and external dependencies reachable via `node_modules/` (standard Node upward resolution)                                 |
 
 How a repository builds and stages that workspace is up to the repository.
 Comparing a local branch, an older commit, or npm installs works identically as
@@ -102,7 +102,7 @@ tsdiff inspect --repo-root /path/to/staged-workspace
 
 ### `get-api`
 
-Extract every public package in a publish-ready Yarn workspace (default output:
+Extract every public package in a publish-ready workspace (default output:
 `dist/branch-api`):
 
 ```sh
@@ -281,9 +281,9 @@ node scripts/publish-npm-packages.mjs --dry-run # verify publish order and tarba
 ```
 
 **Publish the platform packages before the wrapper.** The wrapper lists all
-targets in `optionalDependencies`, and a missing package on npm is a hard
-install failure in Yarn. `publish-npm-packages.mjs` enforces that ordering,
-refuses to publish the wrapper if any platform package is missing, and skips
-versions that are already published so partial runs can be retried. The
-checked-in `package.json` stays `private: true` with no `optionalDependencies`
-for the same reason.
+targets in `optionalDependencies`, and a missing package on npm can cause a
+hard install failure in package managers that resolve all optional dependencies.
+`publish-npm-packages.mjs` enforces that ordering, refuses to publish the
+wrapper if any platform package is missing, and skips versions that are already
+published so partial runs can be retried. The checked-in `package.json` stays
+`private: true` with no `optionalDependencies` for the same reason.

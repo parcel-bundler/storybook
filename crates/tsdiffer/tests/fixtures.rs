@@ -114,18 +114,6 @@ fn parse_case(text: &str) -> Result<Case> {
       Some(("branch", rel)) => (&mut branch, rel),
       _ => bail!("`{path}` must start with `base/` or `branch/`"),
     };
-    ensure!(
-      rel != "yarn.lock",
-      "`{path}`: a `yarn.lock` makes discovery run yarn"
-    );
-    if rel == "package.json" {
-      let manifest: serde_json::Value =
-        serde_json::from_str(&data).with_context(|| format!("parsing `{path}`"))?;
-      ensure!(
-        manifest.get("packageManager").is_none(),
-        "`{path}`: a `packageManager` field can make discovery run yarn"
-      );
-    }
     side.push((PathBuf::from(rel), data));
   }
   ensure!(
@@ -169,15 +157,10 @@ fn materialize(side: &Side, root: &Path) -> Result<()> {
 }
 
 fn local_config(root: &Path) -> Result<RepoConfig> {
-  let cfg = RepoConfig::load(root, None)?;
-  ensure!(
-    !root.join("yarn.lock").exists() && !root.join(".yarnrc.yml").exists(),
-    "the local side has yarn.lock or .yarnrc.yml, so discovery would run yarn"
-  );
-  Ok(cfg)
+  RepoConfig::load(root, None)
 }
 
-/// Symlinks workspace packages into `node_modules/<name>` like yarn.
+/// Symlinks workspace packages into `node_modules/<name>`.
 fn link_workspaces(cfg: &RepoConfig) -> Result<()> {
   let canonical_root = cfg.repo_root.canonicalize()?;
   for ws in discover(cfg, true)? {
@@ -383,17 +366,6 @@ fn rejects_absolute_and_non_normal_paths() {
       "{path}: {msg}"
     );
   }
-}
-
-#[test]
-fn rejects_what_makes_discovery_run_yarn() {
-  let msg = rejection("-- base/yarn.lock --\n");
-  assert!(msg.contains("`base/yarn.lock`"), "{msg}");
-  let msg = rejection("-- branch/package.json --\n{\"packageManager\": \"yarn@4.1.0\"}\n");
-  assert!(
-    msg.contains("`branch/package.json`: a `packageManager` field"),
-    "{msg}"
-  );
 }
 
 #[test]

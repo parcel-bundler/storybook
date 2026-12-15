@@ -1,8 +1,7 @@
-//! Discovers workspace packages via `yarn workspaces list` or globbing `workspaces`.
+//! Discovers workspace packages by expanding configured workspace globs.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use anyhow::Result;
 
@@ -21,10 +20,7 @@ pub fn discover(cfg: &RepoConfig, include_private: bool) -> Result<Vec<Workspace
     .canonicalize()
     .unwrap_or_else(|_| cfg.repo_root.clone());
 
-  let dirs = match yarn_locations(&root) {
-    Some(dirs) => dirs,
-    None => glob_locations(&root, cfg),
-  };
+  let dirs = glob_locations(&root, cfg);
 
   let excludes = cfg.exclude_patterns();
   // Key by name to deduplicate overlapping globs and keep deterministic order.
@@ -68,49 +64,6 @@ pub fn discover(cfg: &RepoConfig, include_private: bool) -> Result<Vec<Workspace
   }
 
   Ok(found.into_values().collect())
-}
-
-fn yarn_locations(root: &Path) -> Option<Vec<PathBuf>> {
-  if !root.join("yarn.lock").exists() && !root.join(".yarnrc.yml").exists() {
-    return None;
-  }
-
-  let output = Command::new("yarn")
-    .args(["workspaces", "list", "--json"])
-    .current_dir(root)
-    .stdin(Stdio::null())
-    .stdout(Stdio::piped())
-    .stderr(Stdio::piped())
-    .output()
-    .ok()?;
-
-  if !output.status.success() {
-    return None;
-  }
-
-  let stdout = String::from_utf8_lossy(&output.stdout);
-  let mut dirs = Vec::new();
-  for line in stdout.lines() {
-    let line = line.trim();
-    if line.is_empty() {
-      continue;
-    }
-    let v: serde_json::Value = match serde_json::from_str(line) {
-      Ok(v) => v,
-      Err(_) => continue,
-    };
-    let Some(loc) = v.get("location").and_then(|l| l.as_str()) else {
-      continue;
-    };
-    // Yarn includes the monorepo root as "."; skip it.
-    if loc == "." {
-      continue;
-    }
-    dirs.push(root.join(loc));
-  }
-
-  // Fall through to globbing for single-package repos.
-  if dirs.is_empty() { None } else { Some(dirs) }
 }
 
 fn glob_locations(root: &Path, cfg: &RepoConfig) -> Vec<PathBuf> {
@@ -353,5 +306,29 @@ mod tests {
       .map(|w| w.name)
       .collect();
     assert_eq!(names, vec!["good".to_string()]);
+  }
+
+  #[test]
+  fn tsdiff_config_overrides_package_json_workspaces() {
+    let dir = TempDir::new().unwrap();
+    write_pkg(
+      dir.path(),
+      r#"{"name":"root","private":true,"workspaces":["packages/*"]}"#,
+    );
+    write_pkg(&dir.path().join("packages/a"), r#"{"name":"pkg-a"}"#);
+    write_pkg(&dir.path().join("custom/b"), r#"{"name":"pkg-b"}"#);
+    fs::write(
+      dir.path().join("tsdiff.json"),
+      r#"{"workspaces":["custom/*"]}"#,
+    )
+    .unwrap();
+
+    let cfg = RepoConfig::load(dir.path(), None).unwrap();
+    let names: Vec<String> = discover(&cfg, false)
+      .unwrap()
+      .into_iter()
+      .map(|w| w.name)
+      .collect();
+    assert_eq!(names, vec!["pkg-b".to_string()]);
   }
 }
