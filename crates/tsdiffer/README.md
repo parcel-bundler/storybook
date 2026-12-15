@@ -40,11 +40,11 @@ TypeScript, or Parcel runtime; `npm` is only needed for `get-published-api`.
 
 tsdiff expects a **Yarn workspace of publish-ready packages**:
 
-| Requirement | Details |
-| --- | --- |
+| Requirement         | Details                                                                                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Workspace discovery | `yarn workspaces list --json` when `yarn.lock` or `.yarnrc.yml` is present; otherwise `package.json#workspaces`, then `pnpm-workspace.yaml` (`packages:`), then `packages/*` + `packages/*/*`, then `.` |
-| Declarations entry | Resolved like an import of the package itself: `exports["."]`, or without `exports`, `typings` / `types` / `main`, then `index.d.ts` |
-| Dependencies | Workspace packages and external dependencies reachable via `node_modules/` (standard Node upward resolution) |
+| Declarations entry  | Resolved like an import of the package itself: `exports["."]`, or without `exports`, `typings` / `types` / `main`, then `index.d.ts`                                                                    |
+| Dependencies        | Workspace packages and external dependencies reachable via `node_modules/` (standard Node upward resolution)                                                                                            |
 
 How a repository builds and stages that workspace is up to the repository.
 Comparing a local branch, an older commit, or npm installs works identically as
@@ -134,19 +134,19 @@ Diff two extracted API trees (default: `dist/base-api` vs `dist/branch-api`):
 tsdiff compare
 ```
 
-| Flag | Description |
-| --- | --- |
-| `--repo-root <dir>` | Workspace root probed for `tsdiff.json` (default: `.`) |
-| `--config <path>` | Explicit `tsdiff.json` path for `display` settings |
-| `--base-api-dir <dir>` | Base API directory (default: `dist/base-api`) |
-| `--branch-api-dir <dir>` | Branch API directory (default: `dist/branch-api`) |
-| `--package <name>` | Filter to packages matching substring |
-| `--interface <name>` | Filter to an export/interface name |
-| `--ci` | GitHub-flavored markdown with collapsible sections; empty stdout when unchanged |
-| `--json` | JSON array of changed declarations (see below) |
-| `--verbose` / `-v` | Debug output on stderr |
-| `--timing` | Phase timings on stderr (also on extraction commands) |
-| `--allow-extractor-mismatch` | Compare trees written by different extractor stamps with a warning |
+| Flag                         | Description                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------- |
+| `--repo-root <dir>`          | Workspace root probed for `tsdiff.json` (default: `.`)                          |
+| `--config <path>`            | Explicit `tsdiff.json` path for `display` settings                              |
+| `--base-api-dir <dir>`       | Base API directory (default: `dist/base-api`)                                   |
+| `--branch-api-dir <dir>`     | Branch API directory (default: `dist/branch-api`)                               |
+| `--package <name>`           | Filter to packages matching substring                                           |
+| `--interface <name>`         | Filter to an export/interface name                                              |
+| `--ci`                       | GitHub-flavored markdown with collapsible sections; empty stdout when unchanged |
+| `--json`                     | JSON array of changed declarations (see below)                                  |
+| `--verbose` / `-v`           | Debug output on stderr                                                          |
+| `--timing`                   | Phase timings on stderr (also on extraction commands)                           |
+| `--allow-extractor-mismatch` | Compare trees written by different extractor stamps with a warning              |
 
 With `--json`, each changed declaration is an object:
 

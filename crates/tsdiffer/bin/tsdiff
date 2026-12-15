@@ -46,10 +46,7 @@ function resolvePublished(
   return null;
 }
 
-function resolveLocalBuild(
-  crateRoot = path.join(__dirname, '..'),
-  executable = executableFor()
-) {
+function resolveLocalBuild(crateRoot = path.join(__dirname, '..'), executable = executableFor()) {
   const workspaceRoot = path.join(crateRoot, '..', '..');
   for (const root of [workspaceRoot, crateRoot]) {
     for (const profile of ['release', 'debug']) {

@@ -63,11 +63,11 @@ This specification defines the observable behavior, contracts, schemas, invarian
 
 Each subsystem is specified in its own document:
 
-| Module | Specification | Scope |
-| --- | --- | --- |
-| Configuration & Workspaces | [config-and-workspaces.md](config-and-workspaces.md) | Config schema, discovery, defaults, workspace enumeration, exclusion globs, `pinnedPeers` |
-| Declaration Resolution & TS Semantics | [declaration-resolution.md](declaration-resolution.md) | Package entry/subpath resolution, external boundaries, supported TypeScript declaration constructs, known limitations |
-| Extraction & Snapshot | [extraction-and-snapshot.md](extraction-and-snapshot.md) | Snapshot layout, `api.json` schema, link identity, component normalization, stamps, extraction health, export coverage |
-| Rebuilding & Rendering | [rendering.md](rendering.md) | Visibility filtering, referenced type collection, prop inlining, canonical type and declaration formatting |
-| Diffing & Reporting | [diffing-and-reporting.md](diffing-and-reporting.md) | Package and declaration pairing, impact graph, breaking/additive classification, propagation collapsing, text/CI/JSON formats |
-| CLI & Commands | [cli-and-commands.md](cli-and-commands.md) | Subcommands, flags, exit/error contracts, published package acquisition, diagnostic commands |
+| Module                                | Specification                                            | Scope                                                                                                                         |
+| ------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Configuration & Workspaces            | [config-and-workspaces.md](config-and-workspaces.md)     | Config schema, discovery, defaults, workspace enumeration, exclusion globs, `pinnedPeers`                                     |
+| Declaration Resolution & TS Semantics | [declaration-resolution.md](declaration-resolution.md)   | Package entry/subpath resolution, external boundaries, supported TypeScript declaration constructs, known limitations         |
+| Extraction & Snapshot                 | [extraction-and-snapshot.md](extraction-and-snapshot.md) | Snapshot layout, `api.json` schema, link identity, component normalization, stamps, extraction health, export coverage        |
+| Rebuilding & Rendering                | [rendering.md](rendering.md)                             | Visibility filtering, referenced type collection, prop inlining, canonical type and declaration formatting                    |
+| Diffing & Reporting                   | [diffing-and-reporting.md](diffing-and-reporting.md)     | Package and declaration pairing, impact graph, breaking/additive classification, propagation collapsing, text/CI/JSON formats |
+| CLI & Commands                        | [cli-and-commands.md](cli-and-commands.md)               | Subcommands, flags, exit/error contracts, published package acquisition, diagnostic commands                                  |

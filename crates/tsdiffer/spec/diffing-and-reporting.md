@@ -53,15 +53,15 @@ For each changed declaration (export or referenced) within a package:
 
 Every changed declaration is classified as either `Breaking` or `Additive`:
 
-| Status / Construct | Classified as `Additive` iff... | Otherwise |
-| --- | --- | --- |
-| Added export / declaration | Always `Additive` | — |
-| Removed export / declaration | Never | `Breaking` |
-| Modified `Interface` | Type parameters and `extends` are identical; every base property is unchanged; every added property is optional (`?`) | `Breaking` |
-| Modified `Enum` | `const` modifier is unchanged; every base member is present with identical value | `Breaking` |
-| Modified `Function` | Type parameters and return type are identical; base parameters form an identical prefix; any appended parameters are optional (`?`) | `Breaking` |
-| Modified `Overloads` | Every base overload signature is still present in branch | `Breaking` |
-| Modified single-entry alias/value or cross-kind change | Never | `Breaking` |
+| Status / Construct                                     | Classified as `Additive` iff...                                                                                                     | Otherwise  |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Added export / declaration                             | Always `Additive`                                                                                                                   | —          |
+| Removed export / declaration                           | Never                                                                                                                               | `Breaking` |
+| Modified `Interface`                                   | Type parameters and `extends` are identical; every base property is unchanged; every added property is optional (`?`)               | `Breaking` |
+| Modified `Enum`                                        | `const` modifier is unchanged; every base member is present with identical value                                                    | `Breaking` |
+| Modified `Function`                                    | Type parameters and return type are identical; base parameters form an identical prefix; any appended parameters are optional (`?`) | `Breaking` |
+| Modified `Overloads`                                   | Every base overload signature is still present in branch                                                                            | `Breaking` |
+| Modified single-entry alias/value or cross-kind change | Never                                                                                                                               | `Breaking` |
 
 ## 5. Line-Level Diffing and Context Rules
 
@@ -90,6 +90,7 @@ In text and CI Markdown output, `display` configuration controls how entries are
 Referenced entries sharing the same `(link ID, diff text)` across multiple packages are merged into a single entry combining `changedBy`, `affects` (grouped by package), worst-case severity (`Breaking` overrides `Additive`), and status (`Modified` overrides `Added`/`Removed`).
 
 When `display.collapsePropagated == true`:
+
 - Any referenced entry whose `(link ID, ANSI-stripped diff)` matches a changed export entry in the report is merged into that export entry's dependents list rather than repeated under `### Referenced types`.
 
 ### 6.3 Propagation Collapsing and Residual Diffing
@@ -143,16 +144,19 @@ Each content section (3–7) ends with a horizontal rule (`---------------------
 
 ```markdown
 #### <name> [(badge)]
+
 [changed by:
- - <upstream-id>
-]
-<diff block>
-[it changed (N exports in M packages):
- - <pkg>: <ExportA>, <ExportB>   (or <details><ul><li>...</li></ul></details> in CI)
-]
+
+- <upstream-id>
+  ]
+  <diff block>
+  [it changed (N exports in M packages):
+- <pkg>: <ExportA>, <ExportB> (or <details><ul><li>...</li></ul></details> in CI)
+  ]
 ```
 
 **No-changes contract:**
+
 - When no API changes and no health regressions exist:
   - In CI mode (`--ci`): stdout is completely empty (`""`), which CI scripts rely on to detect "no API changes".
   - In interactive text mode: stdout prints `No API changes detected.\n` (or `No API files found to compare.\n` when zero package pairs are discovered).
@@ -175,11 +179,11 @@ When `--json` is passed (taking precedence over `--ci`), stdout emits a pretty-p
 ]
 ```
 
-| Field | Type | Description |
-| --- | --- | --- |
-| `package` | `string` | Package name where this diff occurred. |
-| `kind` | `"export" \| "referenced"` | Whether the declaration is a public export or a non-exported referenced type. |
-| `name` | `string` | `<package>:<ExportName>` for exports, or the stabilized link ID for referenced types. |
-| `changedBy` | `string[]` | Upstream changed link IDs affecting this declaration. |
-| `affects` | `string[]` | Downstream changed export names within this package affected by this declaration. |
-| `diff` | `string` | Plain-text line diff (no ANSI escapes, no Markdown fences). |
+| Field       | Type                       | Description                                                                           |
+| ----------- | -------------------------- | ------------------------------------------------------------------------------------- |
+| `package`   | `string`                   | Package name where this diff occurred.                                                |
+| `kind`      | `"export" \| "referenced"` | Whether the declaration is a public export or a non-exported referenced type.         |
+| `name`      | `string`                   | `<package>:<ExportName>` for exports, or the stabilized link ID for referenced types. |
+| `changedBy` | `string[]`                 | Upstream changed link IDs affecting this declaration.                                 |
+| `affects`   | `string[]`                 | Downstream changed export names within this package affected by this declaration.     |
+| `diff`      | `string`                   | Plain-text line diff (no ANSI escapes, no Markdown fences).                           |

@@ -16,24 +16,24 @@ When comparing two git revisions, callers should pass the same configuration to 
 
 Configuration files are JSON objects using `camelCase` keys. All fields are optional. Unknown top-level or nested keys are rejected as configuration errors so typos do not silently take default behavior.
 
-| Field | Type | Default | Description |
-| --- | --- | --- | --- |
-| `workspaces` | `string[] \| null` | `null` | Workspace package globs relative to the repository root. Entries prefixed with `!` act as exclusion patterns. |
-| `exclude` | `string[]` | `[]` | Workspace-relative glob patterns of package directories to omit from discovery. |
-| `pinnedPeers` | `string[]` | `[]` | Package names to install alongside published packages during `get-published-api`, pinned to the versions installed in the local workspace. |
-| `allowFailures` | `boolean` | `false` | Continue past per-package extraction failures and report them instead of failing immediately. |
-| `display` | `DisplayConfig` | see below | Report formatting and noise-reduction options for `compare`. |
+| Field           | Type               | Default   | Description                                                                                                                                |
+| --------------- | ------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `workspaces`    | `string[] \| null` | `null`    | Workspace package globs relative to the repository root. Entries prefixed with `!` act as exclusion patterns.                              |
+| `exclude`       | `string[]`         | `[]`      | Workspace-relative glob patterns of package directories to omit from discovery.                                                            |
+| `pinnedPeers`   | `string[]`         | `[]`      | Package names to install alongside published packages during `get-published-api`, pinned to the versions installed in the local workspace. |
+| `allowFailures` | `boolean`          | `false`   | Continue past per-package extraction failures and report them instead of failing immediately.                                              |
+| `display`       | `DisplayConfig`    | see below | Report formatting and noise-reduction options for `compare`.                                                                               |
 
 ### `DisplayConfig`
 
-| Field | Type | Default | Allowed Values | Description |
-| --- | --- | --- | --- | --- |
-| `collapsePropagated` | `boolean` | `true` | `true`, `false` | Deduplicate referenced entries matching an exported entry, collapse pure downstream propagations, and show only residual changes for partial propagations. |
-| `newPackages` | `string` | `"summary"` | `"summary"`, `"full"` | Display newly added and removed packages as compact export lists (`"summary"`) or full per-export diffs (`"full"`). |
-| `externalReferenced` | `string` | `"summary"` | `"summary"`, `"full"`, `"omit"` | Display changed referenced types owned by packages outside the compared workspace as grouped summaries (`"summary"`), full entries in `Referenced types` (`"full"`), or omitted entirely (`"omit"`). |
-| `contextLines` | `integer` | `0` | `>= 0` | Unchanged context lines surrounding changes in unordered constructs (interfaces and enums). Positional constructs (functions and overloads) always retain at least `2` context lines. |
-| `maxLinesPerEntry` | `integer` | `30` | `>= 0` | Fold CI Markdown diff blocks exceeding this line count into a collapsible `<details>` block. `0` disables folding. |
-| `summary` | `boolean` | `true` | `true`, `false` | Prepend a `### Summary` section, order breaking packages and entries first, and append change badges (`(breaking)`, `(added)`, `(removed)`). |
+| Field                | Type      | Default     | Allowed Values                  | Description                                                                                                                                                                                          |
+| -------------------- | --------- | ----------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `collapsePropagated` | `boolean` | `true`      | `true`, `false`                 | Deduplicate referenced entries matching an exported entry, collapse pure downstream propagations, and show only residual changes for partial propagations.                                           |
+| `newPackages`        | `string`  | `"summary"` | `"summary"`, `"full"`           | Display newly added and removed packages as compact export lists (`"summary"`) or full per-export diffs (`"full"`).                                                                                  |
+| `externalReferenced` | `string`  | `"summary"` | `"summary"`, `"full"`, `"omit"` | Display changed referenced types owned by packages outside the compared workspace as grouped summaries (`"summary"`), full entries in `Referenced types` (`"full"`), or omitted entirely (`"omit"`). |
+| `contextLines`       | `integer` | `0`         | `>= 0`                          | Unchanged context lines surrounding changes in unordered constructs (interfaces and enums). Positional constructs (functions and overloads) always retain at least `2` context lines.                |
+| `maxLinesPerEntry`   | `integer` | `30`        | `>= 0`                          | Fold CI Markdown diff blocks exceeding this line count into a collapsible `<details>` block. `0` disables folding.                                                                                   |
+| `summary`            | `boolean` | `true`      | `true`, `false`                 | Prepend a `### Summary` section, order breaking packages and entries first, and append change badges (`(breaking)`, `(added)`, `(removed)`).                                                         |
 
 A **raw** display preset exists for unfiltered inspection and testing: `collapsePropagated: false`, `newPackages: "full"`, `externalReferenced: "full"`, `contextLines: 2`, `maxLinesPerEntry: 0`, `summary: false`.
 

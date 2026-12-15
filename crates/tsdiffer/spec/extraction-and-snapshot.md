@@ -32,12 +32,12 @@ Scoped package names (such as `@scope/pkg`) create nested `<output>/@scope/pkg/.
 
 An `api.json` file is a JSON object with four top-level fields:
 
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `exports` | `Record<string, TypeNode>` | yes | Public exports of the package keyed by exported name. |
-| `links` | `Record<string, TypeNode>` | yes | Linked declarations referenced by `exports` or other `links`, keyed by stable link ID. |
-| `fullIds` | `Record<string, string>` | no | Maps shortened link IDs (`<pkg>:<Name>`) to their full path-qualified IDs (`<pkg>:<rel-path>:<Name>`) for cross-snapshot pairing. |
-| `meta` | `Meta` | no | Extractor version stamp, health metrics, and dropped export audit (omitted in `dump-api` and legacy snapshots). |
+| Field     | Type                       | Required | Description                                                                                                                       |
+| --------- | -------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `exports` | `Record<string, TypeNode>` | yes      | Public exports of the package keyed by exported name.                                                                             |
+| `links`   | `Record<string, TypeNode>` | yes      | Linked declarations referenced by `exports` or other `links`, keyed by stable link ID.                                            |
+| `fullIds` | `Record<string, string>`   | no       | Maps shortened link IDs (`<pkg>:<Name>`) to their full path-qualified IDs (`<pkg>:<rel-path>:<Name>`) for cross-snapshot pairing. |
+| `meta`    | `Meta`                     | no       | Extractor version stamp, health metrics, and dropped export audit (omitted in `dump-api` and legacy snapshots).                   |
 
 ### Supported `TypeNode` Kinds
 
@@ -56,7 +56,7 @@ Additional node conventions:
 
 ### Forward-Compatible Fallback (`Unsupported`)
 
-If an `api.json` file contains an object whose `"type"` tag is missing or not in the supported set of kinds, deserialization preserves it as an `Unsupported` node (recording the unknown tag and raw JSON) rather than failing the entire snapshot. A malformed node with a *known* `"type"` tag still fails deserialization.
+If an `api.json` file contains an object whose `"type"` tag is missing or not in the supported set of kinds, deserialization preserves it as an `Unsupported` node (recording the unknown tag and raw JSON) rather than failing the entire snapshot. A malformed node with a _known_ `"type"` tag still fails deserialization.
 
 ## 3. Stable Link Identity
 

@@ -17,7 +17,7 @@ Items whose `access` is `"private"` or `"protected"` (which includes `@deprecate
 
 - Top-level exports marked private/protected are omitted entirely.
 - Interface, class, object, and enum members marked private/protected are omitted.
-- Individual overload signatures marked private/protected are omitted; if *all* signatures of an overloaded function or method are private/protected, the function or method itself is omitted.
+- Individual overload signatures marked private/protected are omitted; if _all_ signatures of an overloaded function or method are private/protected, the function or method itself is omitted.
 - Private/protected base types or referenced declarations are not recorded as dependencies or collected into referenced declarations.
 
 ### 1.2 Referenced Declaration Collection
@@ -41,14 +41,14 @@ When rebuilding a `component` node:
 
 Each visible declaration rebuilds into one of five canonical export forms:
 
-| Source Declaration | Rebuilt Form | Behavior |
-| --- | --- | --- |
-| Interface, class, component, object literal (`export const X = { ... }`), or alias to an interface | `Interface` | Carries optional type parameters, optional `extends` list, and a sorted map of members (optionality, modifiers, rendered types, optional default). |
-| `enum` / `const enum` | `Enum` | Carries `const` flag and visible members `(name, optional rendered value)`. |
-| Single-signature function | `Function` | Carries optional type parameters, ordered parameter list, and rendered return type. |
-| Multi-signature overloaded function | `Overloads` | Ordered list of `Function` blocks, one per visible signature. |
+| Source Declaration                                                                                                          | Rebuilt Form               | Behavior                                                                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Interface, class, component, object literal (`export const X = { ... }`), or alias to an interface                          | `Interface`                | Carries optional type parameters, optional `extends` list, and a sorted map of members (optionality, modifiers, rendered types, optional default).     |
+| `enum` / `const enum`                                                                                                       | `Enum`                     | Carries `const` flag and visible members `(name, optional rendered value)`.                                                                            |
+| Single-signature function                                                                                                   | `Function`                 | Carries optional type parameters, ordered parameter list, and rendered return type.                                                                    |
+| Multi-signature overloaded function                                                                                         | `Overloads`                | Ordered list of `Function` blocks, one per visible signature.                                                                                          |
 | Non-interface type alias or typed value (`export type T = A \| B`, `export const N: number`, link to non-declaration value) | `Interface` (single entry) | Rendered as a single-property interface containing `<name>: <rendered type>` so value and alias changes diff cleanly instead of collapsing to untyped. |
-| Unlinked empty reference or unrenderable empty node | `Untyped` | Rendered as an explicit `UNTYPED` placeholder block. |
+| Unlinked empty reference or unrenderable empty node                                                                         | `Untyped`                  | Rendered as an explicit `UNTYPED` placeholder block.                                                                                                   |
 
 ## 2. Canonical Type Rendering
 
