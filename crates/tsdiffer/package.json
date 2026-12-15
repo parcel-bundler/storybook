@@ -1,7 +1,7 @@
 {
   "name": "@parcel/tsdiffer",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.1.0-alpha.1",
+  "private": false,
   "description": "Compare the public TypeScript API of a package or monorepo across two builds.",
   "license": "MIT",
   "repository": "https://github.com/parcel-bundler/storybook",
