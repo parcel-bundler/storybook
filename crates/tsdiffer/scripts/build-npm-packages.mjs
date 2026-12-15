@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-'use strict';
 
 // Stages platform packages and the wrapper package under `npm/`.
 // Wrapper `optionalDependencies` are generated here so the in-repo manifest stays installable.
@@ -16,7 +15,7 @@ const CRATE_NAME = 'tsdiffer';
 const BIN_NAME = 'tsdiff';
 
 // `os`/`cpu`/`libc` must match `process.platform`/`process.arch` used by `bin/tsdiff`.
-const TARGETS = [
+export const TARGETS = [
   {suffix: 'darwin-arm64', rust: 'aarch64-apple-darwin', os: 'darwin', cpu: 'arm64'},
   {suffix: 'darwin-x64', rust: 'x86_64-apple-darwin', os: 'darwin', cpu: 'x64'},
   {
@@ -49,53 +48,8 @@ const TARGETS = [
   }
 ];
 
-const manifest = readJson(path.join(CRATE_DIR, 'package.json'));
-const {name, version} = manifest;
-const shouldBuild = !process.argv.includes('--no-build');
-const targets = selectedTargets();
-
-fs.rmSync(OUT_DIR, {recursive: true, force: true});
-fs.mkdirSync(OUT_DIR, {recursive: true});
-
-const staged = [];
-for (const target of targets) {
-  if (shouldBuild) {
-    build(target);
-  }
-  const executable = target.os === 'win32' ? `${BIN_NAME}.exe` : BIN_NAME;
-  const binary = path.join(WORKSPACE_ROOT, 'target', target.rust, 'release', executable);
-  if (!fs.existsSync(binary)) {
-    throw new Error(
-      `missing binary for ${target.suffix} at ${path.relative(WORKSPACE_ROOT, binary)}\n` +
-        (shouldBuild
-          ? ''
-          : 'Run without --no-build, or collect the CI artifact for this target first.')
-    );
-  }
-  staged.push(stagePlatformPackage(target, binary, executable));
-}
-
-stageWrapper(staged);
-
-console.log(`\nStaged ${staged.length + 1} packages in ${path.relative(process.cwd(), OUT_DIR)}`);
-console.log(
-  'Publish the platform packages before the wrapper, or its optionalDependencies will not resolve.'
-);
-
-function build(target) {
-  console.log(`building ${target.rust}`);
-  execFileSync(
-    'cargo',
-    ['build', '--release', '-p', CRATE_NAME, '--bin', BIN_NAME, '--target', target.rust],
-    {
-      cwd: WORKSPACE_ROOT,
-      stdio: 'inherit'
-    }
-  );
-}
-
-function selectedTargets() {
-  const arg = process.argv.find(a => a.startsWith('--targets='));
+export function selectedTargets(argv = process.argv.slice(2)) {
+  const arg = argv.find(a => a.startsWith('--targets='));
   if (!arg) {
     return TARGETS;
   }
@@ -110,15 +64,69 @@ function selectedTargets() {
   return TARGETS.filter(t => wanted.includes(t.suffix));
 }
 
-function stagePlatformPackage(target, binary, executable) {
-  const pkgName = `${name}-${target.suffix}`;
-  const dir = path.join(OUT_DIR, pkgName);
+export function stagePackages({
+  crateDir = CRATE_DIR,
+  workspaceRoot = WORKSPACE_ROOT,
+  outDir = OUT_DIR,
+  argv = process.argv.slice(2),
+  buildFn = build,
+  log = console.log
+} = {}) {
+  const manifest = readJson(path.join(crateDir, 'package.json'));
+  const shouldBuild = !argv.includes('--no-build');
+  const targets = selectedTargets(argv);
+
+  fs.rmSync(outDir, {recursive: true, force: true});
+  fs.mkdirSync(outDir, {recursive: true});
+
+  const staged = [];
+  for (const target of targets) {
+    if (shouldBuild) {
+      buildFn(target, workspaceRoot, log);
+    }
+    const executable = target.os === 'win32' ? `${BIN_NAME}.exe` : BIN_NAME;
+    const binary = path.join(workspaceRoot, 'target', target.rust, 'release', executable);
+    if (!fs.existsSync(binary)) {
+      throw new Error(
+        `missing binary for ${target.suffix} at ${path.relative(workspaceRoot, binary)}\n` +
+          (shouldBuild
+            ? ''
+            : 'Run without --no-build, or collect the CI artifact for this target first.')
+      );
+    }
+    staged.push(stagePlatformPackage(manifest, outDir, target, binary, executable, log));
+  }
+
+  stageWrapper(manifest, crateDir, workspaceRoot, outDir, staged, log);
+
+  log(`\nStaged ${staged.length + 1} packages in ${path.relative(process.cwd(), outDir)}`);
+  log(
+    'Publish the platform packages before the wrapper, or its optionalDependencies will not resolve.'
+  );
+  return {wrapper: manifest.name, platformPackages: staged, outDir};
+}
+
+function build(target, workspaceRoot, log = console.log) {
+  log(`building ${target.rust}`);
+  execFileSync(
+    'cargo',
+    ['build', '--release', '-p', CRATE_NAME, '--bin', BIN_NAME, '--target', target.rust],
+    {
+      cwd: workspaceRoot,
+      stdio: 'inherit'
+    }
+  );
+}
+
+function stagePlatformPackage(manifest, outDir, target, binary, executable, log) {
+  const pkgName = `${manifest.name}-${target.suffix}`;
+  const dir = path.join(outDir, pkgName);
   fs.mkdirSync(dir, {recursive: true});
 
   writeJson(path.join(dir, 'package.json'), {
     name: pkgName,
-    version,
-    description: `The ${name} binary for ${target.os} ${target.cpu}.`,
+    version: manifest.version,
+    description: `The ${manifest.name} binary for ${target.os} ${target.cpu}.`,
     license: manifest.license,
     repository: manifest.repository,
     publishConfig: manifest.publishConfig,
@@ -135,30 +143,32 @@ function stagePlatformPackage(target, binary, executable) {
   fs.copyFileSync(binary, dest);
   fs.chmodSync(dest, 0o755);
 
-  console.log(`  staged ${pkgName}`);
+  log(`  staged ${pkgName}`);
   return pkgName;
 }
 
-function stageWrapper(platformPackages) {
-  const dir = path.join(OUT_DIR, name);
+function stageWrapper(manifest, crateDir, workspaceRoot, outDir, platformPackages, log) {
+  const dir = path.join(outDir, manifest.name);
   fs.mkdirSync(path.join(dir, 'bin'), {recursive: true});
 
   const published = {...manifest};
   // Strip repo-only fields before publishing.
   delete published.private;
   delete published.scripts;
-  published.optionalDependencies = Object.fromEntries(platformPackages.map(pkg => [pkg, version]));
+  published.optionalDependencies = Object.fromEntries(
+    platformPackages.map(pkg => [pkg, manifest.version])
+  );
 
   writeJson(path.join(dir, 'package.json'), published);
-  fs.copyFileSync(path.join(CRATE_DIR, 'bin', BIN_NAME), path.join(dir, 'bin', BIN_NAME));
+  fs.copyFileSync(path.join(crateDir, 'bin', BIN_NAME), path.join(dir, 'bin', BIN_NAME));
   fs.chmodSync(path.join(dir, 'bin', BIN_NAME), 0o755);
-  fs.copyFileSync(path.join(CRATE_DIR, 'README.md'), path.join(dir, 'README.md'));
-  const license = path.join(WORKSPACE_ROOT, 'LICENSE');
+  fs.copyFileSync(path.join(crateDir, 'README.md'), path.join(dir, 'README.md'));
+  const license = path.join(workspaceRoot, 'LICENSE');
   if (fs.existsSync(license)) {
     fs.copyFileSync(license, path.join(dir, 'LICENSE'));
   }
 
-  console.log(`  staged ${name}`);
+  log(`  staged ${manifest.name}`);
 }
 
 function readJson(file) {
@@ -167,4 +177,11 @@ function readJson(file) {
 
 function writeJson(file, value) {
   fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+if (
+  process.argv[1] &&
+  fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))
+) {
+  stagePackages();
 }

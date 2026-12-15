@@ -8,15 +8,18 @@ const path = require('path');
 
 const PACKAGE_NAME = '@parcel/tsdiffer';
 const BIN_NAME = 'tsdiff';
-const EXECUTABLE = process.platform === 'win32' ? `${BIN_NAME}.exe` : BIN_NAME;
+
+function executableFor(platform = process.platform) {
+  return platform === 'win32' ? `${BIN_NAME}.exe` : BIN_NAME;
+}
 
 // Try both glibc and musl on Linux in case the package manager ignored `libc`.
-function candidates() {
-  const base = `${PACKAGE_NAME}-${process.platform}-${process.arch}`;
-  if (process.platform === 'linux') {
-    return isMusl() ? [`${base}-musl`, `${base}-gnu`] : [`${base}-gnu`, `${base}-musl`];
+function candidates(platform = process.platform, arch = process.arch, musl = isMusl()) {
+  const base = `${PACKAGE_NAME}-${platform}-${arch}`;
+  if (platform === 'linux') {
+    return musl ? [`${base}-musl`, `${base}-gnu`] : [`${base}-gnu`, `${base}-musl`];
   }
-  if (process.platform === 'win32') {
+  if (platform === 'win32') {
     return [`${base}-msvc`];
   }
   return [base];
@@ -30,21 +33,27 @@ function isMusl() {
   }
 }
 
-function resolvePublished() {
-  for (const pkg of candidates()) {
+function resolvePublished(
+  pkgs = candidates(),
+  executable = executableFor(),
+  resolveFn = require.resolve
+) {
+  for (const pkg of pkgs) {
     try {
-      return require.resolve(`${pkg}/${EXECUTABLE}`);
+      return resolveFn(`${pkg}/${executable}`);
     } catch {}
   }
   return null;
 }
 
-function resolveLocalBuild() {
-  const crateRoot = path.join(__dirname, '..');
+function resolveLocalBuild(
+  crateRoot = path.join(__dirname, '..'),
+  executable = executableFor()
+) {
   const workspaceRoot = path.join(crateRoot, '..', '..');
   for (const root of [workspaceRoot, crateRoot]) {
     for (const profile of ['release', 'debug']) {
-      const candidate = path.join(root, 'target', profile, EXECUTABLE);
+      const candidate = path.join(root, 'target', profile, executable);
       if (fs.existsSync(candidate)) {
         return candidate;
       }
@@ -53,21 +62,23 @@ function resolveLocalBuild() {
   return null;
 }
 
-const binPath = resolvePublished() ?? resolveLocalBuild();
-if (binPath == null) {
-  process.stderr.write(
-    `${PACKAGE_NAME} could not find its "${candidates()[0]}" binary for ${process.platform} ${process.arch}.\n\n` +
-      'It arrives through optionalDependencies, so `--no-optional` and `--omit=optional` both skip it, ' +
-      'as does copying node_modules from a machine of a different platform; reinstalling on this machine ' +
-      'fixes those. If you are working in the storybook repository, build it instead:\n\n' +
-      '  cargo build --release -p tsdiffer\n'
-  );
-  process.exit(1);
+function main() {
+  const binPath = resolvePublished() ?? resolveLocalBuild();
+  if (binPath == null) {
+    process.stderr.write(
+      `${PACKAGE_NAME} could not find its "${candidates()[0]}" binary for ${process.platform} ${process.arch}.\n\n` +
+        'It arrives through optionalDependencies, so `--no-optional` and `--omit=optional` both skip it, ' +
+        'as does copying node_modules from a machine of a different platform; reinstalling on this machine ' +
+        'fixes those. If you are working in the storybook repository, build it instead:\n\n' +
+        '  cargo build --release -p tsdiffer\n'
+    );
+    process.exit(1);
+  }
+
+  run(binPath);
 }
 
-run();
-
-function run() {
+function run(binPath) {
   const args = process.argv.slice(2);
 
   // Prefer execve (Node 23.11+, non-Windows) to preserve signals, exit code, and TTY handling.
@@ -85,4 +96,18 @@ function run() {
   process.exit(
     result.signal ? 128 + require('os').constants.signals[result.signal] : result.status
   );
+}
+
+if (require.main === module) {
+  main();
+} else {
+  module.exports = {
+    PACKAGE_NAME,
+    BIN_NAME,
+    executableFor,
+    candidates,
+    isMusl,
+    resolvePublished,
+    resolveLocalBuild
+  };
 }

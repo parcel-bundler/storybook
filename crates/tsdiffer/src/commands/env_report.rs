@@ -79,8 +79,8 @@ pub async fn execute(opts: EnvReportOpts) -> Result<()> {
     .context(format!("resolving repo root: {}", opts.repo_root.display()))?;
   let cfg = RepoConfig::load(&repo_root, opts.config.as_deref())?;
 
-  println!("Collecting environment report from {}", repo_root.display());
-  println!("{}", cfg.describe());
+  eprintln!("Collecting environment report from {}", repo_root.display());
+  eprintln!("{}", cfg.describe());
 
   let workspaces = discover(&cfg, true).await?;
   let workspace_names: HashSet<String> = workspaces.iter().map(|w| w.name.clone()).collect();
@@ -99,9 +99,9 @@ pub async fn execute(opts: EnvReportOpts) -> Result<()> {
   };
 
   let json = serde_json::to_string_pretty(&report)?;
-  println!("\n===== env-report =====");
-  println!("{}", short_summary(&report));
-  println!("======================\n");
+  eprintln!("\n===== env-report =====");
+  eprintln!("{}", short_summary(&report));
+  eprintln!("======================\n");
 
   if let Some(output_path) = opts.output {
     if let Some(parent) = output_path.parent()
@@ -110,7 +110,7 @@ pub async fn execute(opts: EnvReportOpts) -> Result<()> {
       std::fs::create_dir_all(parent).context(format!("creating {}", parent.display()))?;
     }
     std::fs::write(&output_path, &json).context(format!("writing {}", output_path.display()))?;
-    println!("env-report written to {}", output_path.display());
+    eprintln!("env-report written to {}", output_path.display());
   } else {
     println!("{}", json);
   }

@@ -17,7 +17,7 @@
     "access": "public"
   },
   "scripts": {
-    "test": "cargo test -p tsdiffer",
+    "test": "cargo test -p tsdiffer && node --test scripts/*.test.mjs",
     "build:npm": "node scripts/build-npm-packages.mjs"
   },
   "engines": {
