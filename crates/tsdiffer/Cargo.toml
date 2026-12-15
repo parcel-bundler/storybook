@@ -17,19 +17,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 similar = { version = "2", features = ["text"] }
 glob = "0.3"
-tempfile = "3"
-tokio = { version = "1", features = ["macros", "process", "rt-multi-thread", "sync", "time"] }
-reqwest = { version = "0.12", default-features = false, features = [
-  "charset",
-  "http2",
-  "json",
-  "rustls-tls",
-  "system-proxy"
-] }
 colored = "2"
 indexmap = { version = "2", features = ["serde"] }
 anyhow = "1"
-futures = "0.3"
 ts-doc = { path = "../ts-doc" }
 # Validates and rewrites declaration files before ts-doc parses them. Keep the
 # major version equal to ts-doc's so Cargo builds a single copy.
@@ -44,4 +34,4 @@ swc_core = { version = "75", features = [
 
 [dev-dependencies]
 insta = { version = "1", features = ["glob", "json"] }
-tokio = { version = "1", features = ["io-util", "net"] }
+tempfile = "3"

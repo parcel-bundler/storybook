@@ -248,7 +248,7 @@ impl<'a> Report<'a> {
 /// Large stack for deep swc/ts-doc recursion over syntax trees and type graphs.
 pub(crate) const WORKER_STACK_SIZE: usize = 128 << 20;
 
-pub async fn extract_packages(entries: &[PackageEntry], opts: &ExtractOpts) -> Result<()> {
+pub fn extract_packages(entries: &[PackageEntry], opts: &ExtractOpts) -> Result<()> {
   if entries.is_empty() {
     if opts.allow_empty {
       eprintln!("No packages discovered (allow_empty set) — nothing to extract.");
@@ -259,18 +259,8 @@ pub async fn extract_packages(entries: &[PackageEntry], opts: &ExtractOpts) -> R
              (set them in tsdiff.json if its layout is unusual), or pass allow_empty."
     );
   }
-  let (entries, opts) = (entries.to_vec(), opts.clone());
-  let (done, result) = tokio::sync::oneshot::channel();
-  // Use an OS thread instead of `spawn_blocking` so thread-creation failure errors instead of hanging.
-  std::thread::Builder::new()
-    .name("extract".to_string())
-    .spawn(move || {
-      let workers = std::thread::available_parallelism().map_or(1, |n| n.get());
-      let outcome = extract_in_process(&entries, &opts, workers, extract_package);
-      let _ = done.send(outcome);
-    })
-    .context("spawning the extraction thread")?;
-  result.await.context("the extraction thread panicked")?
+  let workers = std::thread::available_parallelism().map_or(1, |n| n.get());
+  extract_in_process(entries, opts, workers, extract_package)
 }
 
 fn extract_package(
@@ -512,29 +502,5 @@ mod tests {
       extracted.warnings,
       ["`x` uses `typesVersions`, which tsdiff ignores; resolving its declarations without it"]
     );
-  }
-
-  #[test]
-  fn extraction_doesnt_wait_for_tokios_blocking_pool() {
-    let (_dir, entry) = package(r#"{"name": "x", "types": "index.d.ts"}"#, &["index.d.ts"]);
-    let out = tempfile::TempDir::new().unwrap();
-    let opts = ExtractOpts::new(out.path().into());
-    let runtime = tokio::runtime::Builder::new_current_thread()
-      .max_blocking_threads(1)
-      .enable_all()
-      .build()
-      .unwrap();
-    let (release, held) = mpsc::channel::<()>();
-    runtime.block_on(async {
-      let holder = tokio::task::spawn_blocking(move || held.recv());
-      let extraction = extract_packages(std::slice::from_ref(&entry), &opts);
-      tokio::time::timeout(std::time::Duration::from_secs(30), extraction)
-        .await
-        .expect("extraction waited for the blocking pool")
-        .unwrap();
-      release.send(()).unwrap();
-      holder.await.unwrap().unwrap();
-    });
-    assert!(out.path().join("x/dist/api.json").is_file());
   }
 }

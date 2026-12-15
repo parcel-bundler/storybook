@@ -29,7 +29,7 @@ pub struct CompareOpts {
   pub allow_extractor_mismatch: bool,
 }
 
-pub async fn execute(opts: CompareOpts) -> Result<()> {
+pub fn execute(opts: CompareOpts) -> Result<()> {
   print!("{}", report(&opts)?);
   Ok(())
 }
@@ -86,14 +86,14 @@ pub fn report(opts: &CompareOpts) -> Result<String> {
   if !opts.base_dir.exists() {
     anyhow::bail!(
       "Base API directory not found: {}. \
-             Run `get-published-api` or `get-local-api` first.",
+             Run `get-api` first.",
       opts.base_dir.display()
     );
   }
   if !opts.branch_dir.exists() {
     anyhow::bail!(
       "Branch API directory not found: {}. \
-             Run `get-local-api` first.",
+             Run `get-api` first.",
       opts.branch_dir.display()
     );
   }

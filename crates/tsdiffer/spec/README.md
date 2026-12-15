@@ -9,9 +9,8 @@ This specification defines the observable behavior, contracts, schemas, invarian
 ### System Boundaries
 
 - **Input boundary:** `tsdiff` operates strictly on publish-ready package layouts containing built TypeScript declaration files (`.d.ts`, `.d.mts`, `.d.cts`) and `package.json` manifests.
-- **No build orchestration:** `tsdiff` does not compile TypeScript source (`.ts`/`.tsx`), run workspace build scripts, or install target repository dependencies during local extraction.
-- **Published baseline acquisition:** Only the `get-published-api` command contacts the npm registry and installs published tarballs into an isolated workspace directory to produce a baseline snapshot.
-- **Symmetric extraction:** Local branches, historical git checkouts, and installed published packages all pass through the same declaration resolution, extraction, snapshot, and diffing pipeline.
+- **No build or package orchestration:** `tsdiff` does not compile TypeScript source (`.ts`/`.tsx`), run workspace build scripts, query npm registries, or install packages. Acquiring and staging packages (whether from a local branch, an older git revision, or published npm tarballs) is the caller's responsibility.
+- **Symmetric extraction:** Local branches, historical git checkouts, and staged published packages all pass through the same declaration resolution, extraction, snapshot, and diffing pipeline.
 
 ## 2. Architecture and Pipeline
 
@@ -65,9 +64,9 @@ Each subsystem is specified in its own document:
 
 | Module                                | Specification                                            | Scope                                                                                                                         |
 | ------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Configuration & Workspaces            | [config-and-workspaces.md](config-and-workspaces.md)     | Config schema, discovery, defaults, workspace enumeration, exclusion globs, `pinnedPeers`                                     |
+| Configuration & Workspaces            | [config-and-workspaces.md](config-and-workspaces.md)     | Config schema, discovery, defaults, workspace enumeration, exclusion globs                                                    |
 | Declaration Resolution & TS Semantics | [declaration-resolution.md](declaration-resolution.md)   | Package entry/subpath resolution, external boundaries, supported TypeScript declaration constructs, known limitations         |
 | Extraction & Snapshot                 | [extraction-and-snapshot.md](extraction-and-snapshot.md) | Snapshot layout, `api.json` schema, link identity, component normalization, stamps, extraction health, export coverage        |
 | Rebuilding & Rendering                | [rendering.md](rendering.md)                             | Visibility filtering, referenced type collection, prop inlining, canonical type and declaration formatting                    |
 | Diffing & Reporting                   | [diffing-and-reporting.md](diffing-and-reporting.md)     | Package and declaration pairing, impact graph, breaking/additive classification, propagation collapsing, text/CI/JSON formats |
-| CLI & Commands                        | [cli-and-commands.md](cli-and-commands.md)               | Subcommands, flags, exit/error contracts, published package acquisition, diagnostic commands                                  |
+| CLI & Commands                        | [cli-and-commands.md](cli-and-commands.md)               | Subcommands, flags, exit/error contracts, diagnostic commands                                                                 |

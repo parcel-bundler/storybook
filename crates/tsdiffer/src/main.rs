@@ -41,73 +41,16 @@ enum Commands {
     json: bool,
   },
 
-  /// Download the published packages from npm and extract their type API.
-  ///
-  /// This installs each public package at the `--tag` dist-tag (`latest` by
-  /// default), then extracts api.json files from its `.d.ts` files.
-  #[command(name = "get-published-api")]
-  GetPublishedApi {
-    /// Root of the repo (used to discover package names).
-    #[arg(long, default_value = ".")]
-    repo_root: PathBuf,
-
-    /// Output directory for the extracted API files.
-    #[arg(long, short, default_value = "dist/base-api")]
-    output: PathBuf,
-
-    /// Explicit config file (defaults to `tsdiff.json` at the repo root).
-    #[arg(long)]
-    config: Option<PathBuf>,
-
-    /// Max concurrent npm registry HTTP requests.
-    #[arg(long, default_value_t = 20)]
-    concurrency: usize,
-
-    /// npm dist-tag to install (e.g. "latest", "nightly").
-    #[arg(long, default_value = "latest")]
-    tag: String,
-
-    /// Install into this directory and keep it, instead of a temporary
-    /// directory. The directory must be new, empty, or a previous install.
-    /// A later run reuses the install when it would write the same
-    /// package.json (the same packages, tag and pinned peers), and
-    /// reinstalls otherwise. A dist-tag that moved to a new publish isn't
-    /// detected: delete the directory to pick up new publishes.
-    #[arg(long, hide = true)]
-    install_dir: Option<PathBuf>,
-
-    /// Report packages that fail to extract and carry on, instead of
-    /// aborting. The failures are listed at the end; those packages are
-    /// absent from the output, so a diff cannot see changes in them.
-    #[arg(long)]
-    allow_failures: bool,
-
-    /// Fail if more than this share of the top-level exports, from 0 to
-    /// 1, was extracted as a bare `any`, which suggests declarations whose
-    /// imports didn't resolve.
-    #[arg(long, value_name = "R", default_value_t = health::DEFAULT_MAX_ANY_RATIO, value_parser = health::parse_ratio)]
-    max_any_ratio: f64,
-
-    /// Fail if an export of a package's declarations is missing from its
-    /// api.json, instead of warning. The api.json files are written
-    /// either way.
-    #[arg(long)]
-    deny_dropped_exports: bool,
-
-    /// Print a per-phase timing breakdown when the command finishes.
-    #[arg(long)]
-    timing: bool,
-  },
-
-  /// Extract the type API from a Yarn workspace of publish-ready packages.
+  /// Extract the type API from a workspace of publish-ready packages.
   ///
   /// Expects each package's `package.json` (`types`, `typings`, `exports`,
   /// or `main`) to resolve to built `.d.ts` files on disk, just like an
-  /// installed npm package. To extract another git ref, build and stage it
-  /// into a publish-ready Yarn workspace first and point `--repo-root` at it.
-  #[command(name = "get-local-api")]
-  GetLocalApi {
-    /// Root of the publish-ready Yarn workspace.
+  /// installed npm package. To extract another git ref or published npm
+  /// packages, stage them into a publish-ready workspace first and point
+  /// `--repo-root` at it.
+  #[command(name = "get-api")]
+  GetApi {
+    /// Root of the publish-ready workspace.
     #[arg(long, default_value = ".")]
     repo_root: PathBuf,
 
@@ -166,7 +109,7 @@ enum Commands {
 
   /// Print the api.json extracted from one `.d.ts` entry.
   ///
-  /// Shows what `get-local-api` writes for a package, without its `meta`
+  /// Shows what `get-api` writes for a package, without its `meta`
   /// member, with the declaration graph's warnings on stderr. For triage
   /// and for authoring test fixtures.
   #[command(name = "dump-api")]
@@ -240,8 +183,7 @@ enum Commands {
   },
 }
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
+fn main() -> anyhow::Result<()> {
   let cli = Cli::parse();
 
   match cli.command {
@@ -256,40 +198,10 @@ async fn main() -> anyhow::Result<()> {
         config,
         include_private,
         json,
-      })
-      .await?;
+      })?;
     }
 
-    Commands::GetPublishedApi {
-      repo_root,
-      output,
-      config,
-      concurrency,
-      tag,
-      install_dir,
-      allow_failures,
-      max_any_ratio,
-      deny_dropped_exports,
-      timing,
-    } => {
-      commands::get_published::execute(commands::get_published::GetPublishedOpts {
-        repo_root,
-        output_dir: output,
-        config,
-        install_dir,
-        concurrency,
-        tag,
-        allow_failures,
-        health: HealthChecks {
-          max_any_ratio,
-          deny_dropped_exports,
-        },
-        timing,
-      })
-      .await?;
-    }
-
-    Commands::GetLocalApi {
+    Commands::GetApi {
       repo_root,
       output,
       config,
@@ -298,7 +210,7 @@ async fn main() -> anyhow::Result<()> {
       deny_dropped_exports,
       timing,
     } => {
-      commands::get_local::execute(commands::get_local::GetLocalOpts {
+      commands::get_api::execute(commands::get_api::GetApiOpts {
         repo_root,
         output_dir: output,
         config,
@@ -308,8 +220,7 @@ async fn main() -> anyhow::Result<()> {
           deny_dropped_exports,
         },
         timing,
-      })
-      .await?;
+      })?;
     }
 
     Commands::EnvReport {
@@ -321,8 +232,7 @@ async fn main() -> anyhow::Result<()> {
         repo_root,
         config,
         output,
-      })
-      .await?;
+      })?;
     }
 
     Commands::DumpApi { entry, repo_root } => {
@@ -354,8 +264,7 @@ async fn main() -> anyhow::Result<()> {
         json,
         timing,
         allow_extractor_mismatch,
-      })
-      .await?;
+      })?;
     }
   }
 

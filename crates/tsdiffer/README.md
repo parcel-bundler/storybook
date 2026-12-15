@@ -34,7 +34,7 @@ cargo build --release -p tsdiffer
 
 The binary is written to `target/release/tsdiff` at the workspace root, which
 the npm launcher also uses as a fallback. Extraction requires no Node,
-TypeScript, or Parcel runtime; `npm` is only needed for `get-published-api`.
+TypeScript, or Parcel runtime.
 
 ## Input contract
 
@@ -61,9 +61,6 @@ pass `--config <path>`. Every key is optional:
   "workspaces": ["packages/*", "packages/@*/*"],
   // Workspace locations to omit from extraction.
   "exclude": ["packages/dev/**"],
-  // Extra packages installed alongside tarballs in `get-published-api`,
-  // pinned to the versions in the local `node_modules`.
-  "pinnedPeers": ["react", "react-dom", "@types/react", "@types/react-dom"],
   // Report packages that fail to extract and continue (also `--allow-failures`).
   "allowFailures": false,
   // Report formatting and noise-reduction settings for `compare`.
@@ -90,9 +87,9 @@ pass `--config <path>`. Every key is optional:
 
 ## Commands
 
-`inspect`, `get-published-api`, `get-local-api`, and `env-report` default to
-`--repo-root .`. `get-published-api` and `get-local-api` replace `--output` on
-every run (refusing to delete `$HOME`, the repo root, cwd, or their ancestors).
+`inspect`, `get-api`, and `env-report` default to `--repo-root .`.
+`get-api` replaces `--output` on every run (refusing to delete `$HOME`,
+the repo root, cwd, or their ancestors).
 
 ### `inspect`
 
@@ -103,28 +100,18 @@ package's declared `.d.ts` entry exists on disk:
 tsdiff inspect --repo-root /path/to/staged-workspace
 ```
 
-### `get-local-api`
+### `get-api`
 
 Extract every public package in a publish-ready Yarn workspace (default output:
 `dist/branch-api`):
 
 ```sh
-tsdiff get-local-api --repo-root /path/to/staged-workspace --output dist/branch-api
+tsdiff get-api --repo-root /path/to/staged-workspace --output dist/branch-api
 ```
 
 Packages with no root types entry (e.g., CSS-only or subpath-only packages) are
 skipped. Packages whose manifest declares a types entry that is missing on disk
 fail the run unless `--allow-failures` is set.
-
-### `get-published-api`
-
-Query the npm registry for each public package in the workspace, install the
-published tarballs at `--tag` (`latest` by default) into a temp directory, and
-extract them into `dist/base-api` (default `--concurrency 20`):
-
-```sh
-tsdiff get-published-api --repo-root /path/to/staged-workspace --output dist/base-api
-```
 
 ### `compare`
 
@@ -175,14 +162,14 @@ package itself). `diff` is always plain text.
 ### Typical workflows
 
 ```sh
-# Published vs staged local branch
-tsdiff get-published-api --repo-root "$STAGED"
-tsdiff get-local-api --repo-root "$STAGED"
+# Published vs staged local branch (stage published packages from npm into $PUBLISHED_STAGED)
+tsdiff get-api --repo-root "$PUBLISHED_STAGED" --output dist/base-api --config tsdiff.json
+tsdiff get-api --repo-root "$BRANCH_STAGED" --output dist/branch-api --config tsdiff.json
 tsdiff compare
 
-# Two git refs (build & stage each ref into its own publish-ready Yarn workspace)
-tsdiff get-local-api --repo-root "$BASE_STAGED" --output dist/base-api --config tsdiff.json
-tsdiff get-local-api --repo-root "$BRANCH_STAGED" --output dist/branch-api --config tsdiff.json
+# Two git refs (build & stage each ref into its own publish-ready workspace)
+tsdiff get-api --repo-root "$BASE_STAGED" --output dist/base-api --config tsdiff.json
+tsdiff get-api --repo-root "$BRANCH_STAGED" --output dist/branch-api --config tsdiff.json
 tsdiff compare
 ```
 

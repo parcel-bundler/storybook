@@ -48,12 +48,11 @@ struct Summary {
   ready: usize,
 }
 
-pub async fn execute(opts: InspectOpts) -> Result<()> {
+pub fn execute(opts: InspectOpts) -> Result<()> {
   let repo_root = std::fs::canonicalize(&opts.repo_root).unwrap_or_else(|_| opts.repo_root.clone());
   let cfg = RepoConfig::load(&repo_root, opts.config.as_deref())?;
 
-  let packages: Vec<PackageInfo> = discover(&cfg, opts.include_private)
-    .await?
+  let packages: Vec<PackageInfo> = discover(&cfg, opts.include_private)?
     .into_iter()
     .map(|w| {
       let types = match find_types_entry(&w.location).0 {
@@ -137,7 +136,7 @@ pub async fn execute(opts: InspectOpts) -> Result<()> {
   );
   if report.summary.ready < report.summary.with_types_entry {
     println!(
-      "Some packages declare missing `.d.ts` entries; stage publish-ready packages before `get-local-api`."
+      "Some packages declare missing `.d.ts` entries; stage publish-ready packages before `get-api`."
     );
   }
 

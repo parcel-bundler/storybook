@@ -1,15 +1,14 @@
-//! `get-local-api` and `get-published-api` delete their `--output` dir first,
-//! so they must refuse one whose removal would take the repo with it.
+//! `get-api` deletes its `--output` dir first, so it must refuse one
+//! whose removal would take the repo with it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
-use tsdiffer::commands::get_local::{self, GetLocalOpts};
-use tsdiffer::commands::get_published::{self, GetPublishedOpts};
+use tsdiffer::commands::get_api::{self, GetApiOpts};
 use tsdiffer::health::HealthChecks;
 
-/// A built one-package repo, so `get-local-api` gets as far as clearing its
+/// A built one-package repo, so `get-api` gets as far as clearing its
 /// output dir.
 fn built_repo(dir: &Path) -> PathBuf {
   let repo = dir.join("repo");
@@ -42,12 +41,12 @@ fn assert_refused(result: anyhow::Result<()>, repo: &Path) {
   assert!(err.contains("refusing to remove"), "{err}");
 }
 
-#[tokio::test]
-async fn get_local_api_refuses_an_output_dir_that_is_the_repo() {
+#[test]
+fn get_api_refuses_an_output_dir_that_is_the_repo() {
   let dir = TempDir::new().unwrap();
   let repo = built_repo(dir.path());
 
-  let result = get_local::execute(GetLocalOpts {
+  let result = get_api::execute(GetApiOpts {
     repo_root: repo.clone(),
     // The repo, spelled so that comparing paths would miss it.
     output_dir: repo.join("packages/.."),
@@ -55,29 +54,24 @@ async fn get_local_api_refuses_an_output_dir_that_is_the_repo() {
     timing: false,
     allow_failures: false,
     health: HealthChecks::default(),
-  })
-  .await;
+  });
 
   assert_refused(result, &repo);
 }
 
-#[tokio::test]
-async fn get_published_api_refuses_an_output_dir_that_contains_the_repo() {
+#[test]
+fn get_api_refuses_an_output_dir_that_contains_the_repo() {
   let dir = TempDir::new().unwrap();
   let repo = built_repo(dir.path());
 
-  let result = get_published::execute(GetPublishedOpts {
+  let result = get_api::execute(GetApiOpts {
     repo_root: repo.clone(),
     output_dir: dir.path().to_path_buf(),
     config: None,
-    install_dir: None,
-    concurrency: 1,
-    tag: "latest".into(),
     timing: false,
     allow_failures: false,
     health: HealthChecks::default(),
-  })
-  .await;
+  });
 
   assert_refused(result, &repo);
 }

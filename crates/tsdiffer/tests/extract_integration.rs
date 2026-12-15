@@ -6,8 +6,7 @@ use std::process::Command;
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 use tempfile::TempDir;
-use tsdiffer::commands::get_local::{self, GetLocalOpts};
-use tsdiffer::commands::get_published;
+use tsdiffer::commands::get_api::{self, GetApiOpts};
 use tsdiffer::config::RepoConfig;
 use tsdiffer::differ::{diff_package, discover_pairs};
 use tsdiffer::extract::{ExtractOpts, PackageEntry, extract_packages};
@@ -59,13 +58,13 @@ fn write_repo(dir: &Path, name: &str, dts: &str) -> PathBuf {
   repo
 }
 
-#[tokio::test]
-async fn get_local_api_ends_each_api_json_with_its_meta() {
+#[test]
+fn get_api_ends_each_api_json_with_its_meta() {
   let dir = TempDir::new().unwrap();
   let repo = write_repo(dir.path(), "foo", "export declare const foo: number;\n");
   let out = dir.path().join("out");
 
-  get_local::execute(GetLocalOpts {
+  get_api::execute(GetApiOpts {
     repo_root: repo,
     output_dir: out.clone(),
     config: None,
@@ -73,7 +72,6 @@ async fn get_local_api_ends_each_api_json_with_its_meta() {
     allow_failures: false,
     health: HealthChecks::default(),
   })
-  .await
   .unwrap();
 
   let text = std::fs::read_to_string(out.join("foo/dist/api.json")).unwrap();
@@ -93,7 +91,7 @@ async fn get_local_api_ends_each_api_json_with_its_meta() {
 }
 
 #[test]
-fn get_local_api_fails_when_too_many_exports_are_any() {
+fn get_api_fails_when_too_many_exports_are_any() {
   let dir = TempDir::new().unwrap();
   let repo = write_repo(
     dir.path(),
@@ -103,7 +101,7 @@ fn get_local_api_fails_when_too_many_exports_are_any() {
   let out = dir.path().join("out");
   let run = |ratio: &str| {
     let output = Command::new(env!("CARGO_BIN_EXE_tsdiff"))
-      .arg("get-local-api")
+      .arg("get-api")
       .arg("--repo-root")
       .arg(&repo)
       .arg("--output")
@@ -156,64 +154,62 @@ fn get_local_api_fails_when_too_many_exports_are_any() {
   }
 }
 
-async fn dropped_exports(files: &[(&str, &str)]) -> Value {
+fn dropped_exports(files: &[(&str, &str)]) -> Value {
   let dir = TempDir::new().unwrap();
   let entry = write_pkg_files(dir.path(), "pkg", files);
   write_stub(dir.path(), "react");
   let out = dir.path().join("out");
-  extract_packages(&[entry], &opts(&out))
-    .await
-    .unwrap_or_else(|e| panic!("{e:#}"));
+  extract_packages(&[entry], &opts(&out)).unwrap_or_else(|e| panic!("{e:#}"));
   let text = std::fs::read_to_string(out.join("pkg/dist/api.json")).unwrap();
   let api: Value = serde_json::from_str(&text).unwrap();
   api["meta"]["droppedExports"].clone()
 }
 
-#[tokio::test]
-async fn an_enum_is_not_listed() {
+#[test]
+fn an_enum_is_not_listed() {
   let dropped = dropped_exports(&[(
     "index.d.ts",
     "export declare enum E { A = 'a', B = 'b' }\ndeclare const enum K { A = 0 }\n\
          export { K };\nexport interface Ok { a: string; }",
   )]);
-  assert_eq!(dropped.await, json!([]));
+  assert_eq!(dropped, json!([]));
 }
 
-#[tokio::test]
-async fn an_enum_merged_with_a_namespace_is_listed() {
+#[test]
+fn an_enum_merged_with_a_namespace_is_listed() {
   let dropped = dropped_exports(&[(
     "index.d.ts",
     "export declare enum E { A = 'a' }\n\
          export declare namespace E { const b: number; }\n\
          export interface Ok { a: string; }",
   )]);
-  assert_eq!(dropped.await, json!([{"name": "E", "reason": "namespace"}]));
+  assert_eq!(dropped, json!([{"name": "E", "reason": "namespace"}]));
 }
 
-#[tokio::test]
-async fn a_namespace_missing_from_api_json_is_listed() {
+#[test]
+fn a_namespace_missing_from_api_json_is_listed() {
   let dropped = dropped_exports(&[(
     "index.d.ts",
     "export declare namespace N { interface I { a: string; } }\n\
          export interface Ok { a: string; }",
   )]);
-  assert_eq!(dropped.await, json!([{"name": "N", "reason": "namespace"}]));
+  assert_eq!(dropped, json!([{"name": "N", "reason": "namespace"}]));
 }
 
-#[tokio::test]
-async fn an_export_assignment_missing_from_api_json_is_listed() {
+#[test]
+fn an_export_assignment_missing_from_api_json_is_listed() {
   let dropped = dropped_exports(&[(
     "index.d.ts",
     "declare namespace N { function f(a: string): void; }\nexport = N.f;",
   )]);
   assert_eq!(
-    dropped.await,
+    dropped,
     json!([{"name": "export=", "reason": "exportEquals"}])
   );
 }
 
-#[tokio::test]
-async fn exports_extracted_only_as_a_name_are_listed() {
+#[test]
+fn exports_extracted_only_as_a_name_are_listed() {
   let dropped = dropped_exports(&[
     (
       "index.d.ts",
@@ -227,7 +223,7 @@ async fn exports_extracted_only_as_a_name_are_listed() {
     ),
   ]);
   assert_eq!(
-    dropped.await,
+    dropped,
     json!([
         {"name": "N", "reason": "namespace"},
         {"name": "cyclic", "reason": "namespaceImport"},
@@ -236,41 +232,41 @@ async fn exports_extracted_only_as_a_name_are_listed() {
   );
 }
 
-#[tokio::test]
-async fn a_default_export_of_a_name_missing_from_api_json_is_listed() {
+#[test]
+fn a_default_export_of_a_name_missing_from_api_json_is_listed() {
   let dropped = dropped_exports(&[(
     "index.d.ts",
     "declare namespace N { const x: number; }\nexport default N.x;\n\
          export interface K { k: string; }",
   )]);
   assert_eq!(
-    dropped.await,
+    dropped,
     json!([{"name": "default", "reason": "exportDefaultName"}])
   );
 }
 
-#[tokio::test]
-async fn export_assignments_of_an_identifier_are_not_listed() {
+#[test]
+fn export_assignments_of_an_identifier_are_not_listed() {
   for source in [
     "declare function f(a: string): void;\nexport = f;",
     "declare const x: number;\nexport default x;\nexport interface K { k: string; }",
   ] {
-    let dropped = dropped_exports(&[("index.d.ts", source)]).await;
+    let dropped = dropped_exports(&[("index.d.ts", source)]);
     assert_eq!(dropped, json!([]), "{source}");
   }
 }
 
-#[tokio::test]
-async fn implicit_exports_are_not_listed() {
+#[test]
+fn implicit_exports_are_not_listed() {
   let dropped = dropped_exports(&[(
     "index.d.ts",
     "export interface S { s: string; }\ninterface T { t: string; }",
   )]);
-  assert_eq!(dropped.await, json!([]));
+  assert_eq!(dropped, json!([]));
 }
 
-#[tokio::test]
-async fn exports_in_api_json_are_not_listed() {
+#[test]
+fn exports_in_api_json_are_not_listed() {
   let dropped = dropped_exports(&[
     (
       "index.d.ts",
@@ -291,7 +287,7 @@ async fn exports_in_api_json_are_not_listed() {
     ),
     ("b.d.ts", "export interface B { b: string; }"),
   ]);
-  assert_eq!(dropped.await, json!([]));
+  assert_eq!(dropped, json!([]));
 }
 
 #[test]
@@ -306,7 +302,7 @@ fn deny_dropped_exports_fails_a_run_with_exports_missing_from_api_json() {
   let out = dir.path().join("out");
   let run = |args: &[&str]| {
     let output = Command::new(env!("CARGO_BIN_EXE_tsdiff"))
-      .arg("get-local-api")
+      .arg("get-api")
       .arg("--repo-root")
       .arg(&repo)
       .arg("--output")
@@ -346,13 +342,13 @@ fn deny_dropped_exports_fails_a_run_with_exports_missing_from_api_json() {
 }
 
 #[test]
-fn get_local_api_writes_progress_and_timing_to_stderr_only() {
+fn get_api_writes_progress_and_timing_to_stderr_only() {
   let dir = TempDir::new().unwrap();
   let repo = write_repo(dir.path(), "foo", "export declare const ok: number;\n");
   let out = dir.path().join("out");
 
   let output = Command::new(env!("CARGO_BIN_EXE_tsdiff"))
-    .arg("get-local-api")
+    .arg("get-api")
     .arg("--repo-root")
     .arg(&repo)
     .arg("--output")
@@ -366,16 +362,16 @@ fn get_local_api_writes_progress_and_timing_to_stderr_only() {
   assert!(output.status.success(), "{stderr}");
   assert!(
     stdout.is_empty(),
-    "expected empty stdout for get-local-api, got:\n{stdout}"
+    "expected empty stdout for get-api, got:\n{stdout}"
   );
   assert!(stderr.contains("Discovered 1 public packages"), "{stderr}");
   assert!(stderr.contains("  ✓ foo"), "{stderr}");
-  assert!(stderr.contains("Local API extracted to"), "{stderr}");
+  assert!(stderr.contains("API extracted to"), "{stderr}");
   assert!(stderr.contains("Timing: discover="), "{stderr}");
 }
 
-#[tokio::test]
-async fn extract_packages_writes_compare_layout_and_self_diffs_clean() {
+#[test]
+fn extract_packages_writes_compare_layout_and_self_diffs_clean() {
   let pkgs_tmp = TempDir::new().unwrap();
   let entries = vec![
     write_pkg(
@@ -391,9 +387,7 @@ async fn extract_packages_writes_compare_layout_and_self_diffs_clean() {
   ];
 
   let out = TempDir::new().unwrap();
-  extract_packages(&entries, &opts(out.path()))
-    .await
-    .unwrap_or_else(|e| panic!("{e:#}"));
+  extract_packages(&entries, &opts(out.path())).unwrap_or_else(|e| panic!("{e:#}"));
 
   assert!(out.path().join("@fix/button/dist/api.json").exists());
   assert!(out.path().join("@fix/button/package.json").exists());
@@ -410,23 +404,23 @@ async fn extract_packages_writes_compare_layout_and_self_diffs_clean() {
   }
 }
 
-#[tokio::test]
-async fn extract_packages_errors_on_empty_unless_allowed() {
+#[test]
+fn extract_packages_errors_on_empty_unless_allowed() {
   let out = TempDir::new().unwrap();
   let opts = ExtractOpts {
     allow_empty: false,
     ..opts(out.path())
   };
-  assert!(extract_packages(&[], &opts).await.is_err());
+  assert!(extract_packages(&[], &opts).is_err());
   let opts_ok = ExtractOpts {
     allow_empty: true,
     ..opts
   };
-  assert!(extract_packages(&[], &opts_ok).await.is_ok());
+  assert!(extract_packages(&[], &opts_ok).is_ok());
 }
 
-#[tokio::test]
-async fn extract_packages_bails_on_missing_declared_types() {
+#[test]
+fn extract_packages_bails_on_missing_declared_types() {
   for manifest in [
     r#"{"name":"@fix/incomplete","types":"dist/types/index.d.ts"}"#,
     r#"{"name":"@fix/incomplete","exports":{".":{"types":"./dist/types/index.d.ts","import":"./dist/index.mjs"}}}"#,
@@ -442,7 +436,7 @@ async fn extract_packages_bails_on_missing_declared_types() {
     }];
 
     let out = TempDir::new().unwrap();
-    let result = extract_packages(&entries, &opts(out.path())).await;
+    let result = extract_packages(&entries, &opts(out.path()));
 
     let err =
       result.expect_err("expected extract_packages to bail on a missing declared types entry");
@@ -454,8 +448,8 @@ async fn extract_packages_bails_on_missing_declared_types() {
   }
 }
 
-#[tokio::test]
-async fn extract_packages_skips_a_package_without_a_root_export() {
+#[test]
+fn extract_packages_skips_a_package_without_a_root_export() {
   let pkgs_tmp = TempDir::new().unwrap();
   let dir = pkgs_tmp.path().join("@fix/icons");
   std::fs::create_dir_all(&dir).unwrap();
@@ -476,14 +470,12 @@ async fn extract_packages_skips_a_package_without_a_root_export() {
   }];
 
   let out = TempDir::new().unwrap();
-  extract_packages(&entries, &opts(out.path()))
-    .await
-    .unwrap_or_else(|e| panic!("{e:#}"));
+  extract_packages(&entries, &opts(out.path())).unwrap_or_else(|e| panic!("{e:#}"));
   assert!(!out.path().join("@fix/icons").exists());
 }
 
-#[tokio::test]
-async fn extract_packages_resolves_the_entry_as_an_import_would() {
+#[test]
+fn extract_packages_resolves_the_entry_as_an_import_would() {
   let pkgs_tmp = TempDir::new().unwrap();
   let dir = pkgs_tmp.path().join("@fix/sibling");
   std::fs::create_dir_all(dir.join("dist")).unwrap();
@@ -504,9 +496,7 @@ async fn extract_packages_resolves_the_entry_as_an_import_would() {
   }];
 
   let out = TempDir::new().unwrap();
-  extract_packages(&entries, &opts(out.path()))
-    .await
-    .unwrap_or_else(|e| panic!("{e:#}"));
+  extract_packages(&entries, &opts(out.path())).unwrap_or_else(|e| panic!("{e:#}"));
 
   let api = std::fs::read_to_string(out.path().join("@fix/sibling/dist/api.json"))
     .expect("the package was skipped");
@@ -514,14 +504,13 @@ async fn extract_packages_resolves_the_entry_as_an_import_would() {
   assert_eq!(v["exports"]["SiblingProps"]["type"], "interface", "{api}");
 }
 
-#[tokio::test]
-async fn extract_published_style_cross_package_resolves() {
+#[test]
+fn extract_published_style_cross_package_resolves() {
   let install = TempDir::new().unwrap();
   let entries = write_published_install(install.path());
 
   let out = TempDir::new().unwrap();
   extract_packages(&entries, &opts(out.path()))
-    .await
     .unwrap_or_else(|e| panic!("failed on a published-style install layout: {e:#}"));
 
   let dep_api = out.path().join("@fix/dep/dist/api.json");
@@ -611,23 +600,22 @@ fn write_files(install: &Path, files: &[(&str, &str, &str)]) {
   }
 }
 
-async fn extract_from_install(install: &Path, name: &str) -> Result<String, String> {
+fn extract_from_install(install: &Path, name: &str) -> Result<String, String> {
   let out = TempDir::new().unwrap();
-  get_published::extract_installed(
-    &RepoConfig::load(install, None).unwrap(),
-    &[name.to_string()],
-    &install.join("node_modules"),
-    out.path(),
-    false,
-    HealthChecks::default(),
-  )
-  .await
-  .map_err(|e| format!("{e:#}"))?;
+  let cfg = RepoConfig::load(install, None).unwrap();
+  let entry = PackageEntry {
+    name: name.to_string(),
+    dir: install.join("node_modules").join(name),
+    private: false,
+  };
+  let mut opts = ExtractOpts::new(out.path().to_path_buf()).with_config(&cfg);
+  opts.allow_empty = true;
+  extract_packages(&[entry], &opts).map_err(|e| format!("{e:#}"))?;
   Ok(std::fs::read_to_string(out.path().join(name).join("dist/api.json")).unwrap())
 }
 
-#[tokio::test]
-async fn react_peers_extract_the_same_at_any_version_or_from_types_alone() {
+#[test]
+fn react_peers_extract_the_same_at_any_version_or_from_types_alone() {
   let react_19: &[(&str, &str, &str)] = &[
     (
       "react",
@@ -688,11 +676,7 @@ async fn react_peers_extract_the_same_at_any_version_or_from_types_alone() {
     let install = TempDir::new().unwrap();
     write_install(install.path(), &[USES_REACT]);
     write_files(install.path(), peers);
-    outputs.push(
-      extract_from_install(install.path(), USES_REACT.0)
-        .await
-        .unwrap_or_else(|e| panic!("{e}")),
-    );
+    outputs.push(extract_from_install(install.path(), USES_REACT.0).unwrap_or_else(|e| panic!("{e}")));
   }
 
   for output in &outputs[1..] {
@@ -709,13 +693,11 @@ async fn react_peers_extract_the_same_at_any_version_or_from_types_alone() {
   );
 }
 
-#[tokio::test]
-async fn react_peer_imports_fail_when_not_installed_or_not_exported() {
+#[test]
+fn react_peer_imports_fail_when_not_installed_or_not_exported() {
   let install = TempDir::new().unwrap();
   write_install(install.path(), &[USES_REACT]);
-  let err = extract_from_install(install.path(), USES_REACT.0)
-    .await
-    .unwrap_err();
+  let err = extract_from_install(install.path(), USES_REACT.0).unwrap_err();
   assert!(
     err.contains("cannot resolve `react` from") && err.contains("package `react` is not installed"),
     "{err}"
@@ -732,9 +714,7 @@ async fn react_peer_imports_fail_when_not_installed_or_not_exported() {
       ),
     ],
   );
-  let err = extract_from_install(install.path(), USES_REACT.0)
-    .await
-    .unwrap_err();
+  let err = extract_from_install(install.path(), USES_REACT.0).unwrap_err();
   assert!(
     err.contains("cannot resolve `react-dom/client` from")
       && err.contains("`exports` does not export `./client`"),
@@ -742,14 +722,13 @@ async fn react_peer_imports_fail_when_not_installed_or_not_exported() {
   );
 }
 
-#[tokio::test]
-async fn extract_packages_link_ids_do_not_depend_on_the_checkout_dir() {
+#[test]
+fn extract_packages_link_ids_do_not_depend_on_the_checkout_dir() {
   let mut outputs = Vec::new();
   for _ in 0..2 {
     let install = TempDir::new().unwrap();
     let out = TempDir::new().unwrap();
     extract_packages(&write_published_install(install.path()), &opts(out.path()))
-      .await
       .unwrap_or_else(|e| panic!("{e:#}"));
     outputs.push(std::fs::read_to_string(out.path().join("@fix/main/dist/api.json")).unwrap());
   }
@@ -769,8 +748,8 @@ async fn extract_packages_link_ids_do_not_depend_on_the_checkout_dir() {
 }
 
 // Uses a relative path under gitignored `target/` to exercise relative CLI paths.
-#[tokio::test]
-async fn extract_packages_works_with_relative_cli_paths() {
+#[test]
+fn extract_packages_works_with_relative_cli_paths() {
   let rel = PathBuf::from(format!("target/reltest-extract-{}", std::process::id()));
   let _ = std::fs::remove_dir_all(&rel);
   let entry = write_pkg(
@@ -779,7 +758,7 @@ async fn extract_packages_works_with_relative_cli_paths() {
     "export interface RelThing { a: number; }\n",
   );
   let out = rel.join("out");
-  let result = extract_packages(&[entry], &opts(&out)).await;
+  let result = extract_packages(&[entry], &opts(&out));
 
   let produced = out.join("@fix/relthing/dist/api.json");
   let produced_exists = produced.exists();
@@ -793,8 +772,8 @@ async fn extract_packages_works_with_relative_cli_paths() {
   );
 }
 
-#[tokio::test]
-async fn import_type_queries_survive_extraction() {
+#[test]
+fn import_type_queries_survive_extraction() {
   let decl = |ty: &str, name: &str| {
     format!(
       "export interface P {{ a?: number }}\n\
@@ -820,9 +799,7 @@ async fn import_type_queries_survive_extraction() {
   ];
 
   let out = TempDir::new().unwrap();
-  extract_packages(&entries, &opts(out.path()))
-    .await
-    .unwrap_or_else(|e| panic!("{e:#}"));
+  extract_packages(&entries, &opts(out.path())).unwrap_or_else(|e| panic!("{e:#}"));
 
   for (package, name) in [("@fix/query", "Query"), ("@fix/namespace", "Namespace")] {
     let api = std::fs::read_to_string(out.path().join(package).join("dist/api.json")).unwrap();
@@ -836,8 +813,8 @@ async fn import_type_queries_survive_extraction() {
   }
 }
 
-#[tokio::test]
-async fn forward_ref_component_props_survive_from_dts_to_diff_output() {
+#[test]
+fn forward_ref_component_props_survive_from_dts_to_diff_output() {
   let component_dts = |extra_prop: &str| {
     format!(
       "export interface ButtonProps {{ isDisabled?: boolean; {extra_prop} }}\n\
@@ -853,9 +830,7 @@ async fn forward_ref_component_props_survive_from_dts_to_diff_output() {
     write_stub(pkgs_tmp.path(), "react");
     let entries = vec![write_pkg(pkgs_tmp.path(), "@fix/button", &dts)];
     let out = TempDir::new().unwrap();
-    extract_packages(&entries, &opts(out.path()))
-      .await
-      .unwrap_or_else(|e| panic!("{e:#}"));
+    extract_packages(&entries, &opts(out.path())).unwrap_or_else(|e| panic!("{e:#}"));
     out_dirs.push(out);
     pkg_tmps.push(pkgs_tmp);
   }
@@ -927,8 +902,8 @@ fn read_tree(dir: &Path) -> BTreeMap<PathBuf, String> {
   files
 }
 
-#[tokio::test]
-async fn extract_packages_writes_the_same_bytes_every_run() {
+#[test]
+fn extract_packages_writes_the_same_bytes_every_run() {
   let packages: Vec<(String, String)> = (0..12)
     .map(|i| {
       let dts = match i {
@@ -953,9 +928,7 @@ async fn extract_packages_writes_the_same_bytes_every_run() {
   let mut trees = Vec::new();
   for _ in 0..2 {
     let out = TempDir::new().unwrap();
-    extract_packages(&entries, &opts(out.path()))
-      .await
-      .unwrap_or_else(|e| panic!("{e:#}"));
+    extract_packages(&entries, &opts(out.path())).unwrap_or_else(|e| panic!("{e:#}"));
     trees.push(read_tree(out.path()));
   }
 
@@ -1002,7 +975,7 @@ const NAMED_CYCLE: Package<'static> = (
   ],
 );
 
-async fn extract_repo(packages: &[Package<'_>], allow_failures: bool) -> Value {
+fn extract_repo(packages: &[Package<'_>], allow_failures: bool) -> Value {
   let repo = TempDir::new().unwrap();
   let entries: Vec<_> = packages
     .iter()
@@ -1015,8 +988,7 @@ async fn extract_repo(packages: &[Package<'_>], allow_failures: bool) -> Value {
       allow_failures,
       ..opts(out.path())
     },
-  )
-  .await;
+  );
   let written: serde_json::Map<String, Value> = entries
     .iter()
     .filter_map(|entry| {
@@ -1031,12 +1003,9 @@ async fn extract_repo(packages: &[Package<'_>], allow_failures: bool) -> Value {
 }
 
 /// Runs [`extract_repo`] in a child process so a stack overflow fails only this test.
-async fn isolated(test: &str, packages: &[Package<'_>], allow_failures: bool) -> Value {
+fn isolated(test: &str, packages: &[Package<'_>], allow_failures: bool) -> Value {
   if std::env::var(CASE).as_deref() == Ok(test) {
-    println!(
-      "{START}{}{END}",
-      extract_repo(packages, allow_failures).await
-    );
+    println!("{START}{}{END}", extract_repo(packages, allow_failures));
     std::io::stdout().flush().unwrap();
     std::process::exit(0);
   }
@@ -1071,14 +1040,13 @@ fn written(outcome: &Value) -> Vec<&str> {
   names
 }
 
-#[tokio::test]
-async fn export_star_cycle_package_extracts() {
+#[test]
+fn export_star_cycle_package_extracts() {
   let outcome = isolated(
     "export_star_cycle_package_extracts",
     &[BEFORE, STAR_CYCLE, AFTER],
     false,
-  )
-  .await;
+  );
   assert_eq!(outcome["error"], Value::Null, "{outcome:#}");
   assert_eq!(
     written(&outcome),
@@ -1090,26 +1058,24 @@ async fn export_star_cycle_package_extracts() {
   );
 }
 
-#[tokio::test]
-async fn named_reexport_cycle_fails_only_its_package_under_allow_failures() {
+#[test]
+fn named_reexport_cycle_fails_only_its_package_under_allow_failures() {
   let outcome = isolated(
     "named_reexport_cycle_fails_only_its_package_under_allow_failures",
     &[BEFORE, NAMED_CYCLE, AFTER],
     true,
-  )
-  .await;
+  );
   assert_eq!(outcome["error"], Value::Null, "{outcome:#}");
   assert_eq!(written(&outcome), ["@fix/after", "@fix/before"]);
 }
 
-#[tokio::test]
-async fn named_reexport_cycle_fails_a_strict_run_naming_its_package() {
+#[test]
+fn named_reexport_cycle_fails_a_strict_run_naming_its_package() {
   let outcome = isolated(
     "named_reexport_cycle_fails_a_strict_run_naming_its_package",
     &[BEFORE, NAMED_CYCLE, AFTER],
     false,
-  )
-  .await;
+  );
   assert_eq!(
     outcome["error"],
     "extracting @fix/named-cycle: circular re-export: \

@@ -4,7 +4,7 @@ This document specifies the extraction pipeline output layout, the `api.json` sn
 
 ## 1. Output Layout and Directory Safety
 
-Extraction commands (`get-local-api`, `get-published-api`) write one snapshot tree rooted at `--output`:
+`get-api` writes one snapshot tree rooted at `--output`:
 
 ```text
 <output>/
@@ -19,13 +19,13 @@ Scoped package names (such as `@scope/pkg`) create nested `<output>/@scope/pkg/.
 ### Output Replacement and Safety Invariants
 
 - Each extraction run replaces the entire `--output` directory cleanly so stale packages from prior runs cannot linger.
-- Before removing any existing `--output` directory, `tsdiff` verifies that `--output` is neither a protected directory nor an ancestor of one. Protected directories include `$HOME`, the current working directory, the repository root, and (for `get-published-api`) the install directory. Matching is verified by filesystem identity (canonical paths and device/inode identity where supported), refusing deletion with an error if violated.
+- Before removing any existing `--output` directory, `tsdiff` verifies that `--output` is neither a protected directory nor an ancestor of one. Protected directories include `$HOME`, the current working directory, and the repository root. Matching is verified by filesystem identity (canonical paths and device/inode identity where supported), refusing deletion with an error if violated.
 
 ### Package Inclusion and Failure Semantics
 
 - Packages with no root declarations (neither `exports` nor legacy type fields yield a declaration entry) are skipped without error.
 - Packages whose manifest declares a types entry that is missing on disk fail extraction for that package.
-- For `get-local-api`, if no discovered package has a built declaration entry on disk, the command fails with an error (guarding against running against an unbuilt repository).
+- For `get-api`, if no discovered package has a built declaration entry on disk, the command fails with an error (guarding against running against an unbuilt repository).
 - Per-package extraction errors abort the run unless `--allow-failures` (or `allowFailures: true` in config) is enabled, in which case failures are summarized on stderr and successful packages are still written.
 
 ## 2. Snapshot Schema (`api.json`)
@@ -91,7 +91,7 @@ Functions not matching these criteria remain ordinary `function` nodes.
 
 ## 5. Extractor Stamps (`meta`)
 
-Each snapshot produced by `get-local-api` or `get-published-api` records a `meta` object:
+Each snapshot produced by `get-api` records a `meta` object:
 
 ```json
 {

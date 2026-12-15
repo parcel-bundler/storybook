@@ -1,13 +1,28 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use serde::Serialize;
 
 use crate::config::RepoConfig;
 use crate::extract::{TypesEntry, find_types_entry};
-use crate::workspace::run_capture;
 use crate::workspaces::{Workspace, discover};
+
+fn run_capture(cmd: &str, args: &[&str], cwd: &Path) -> Result<String> {
+  let output = Command::new(cmd)
+    .args(args)
+    .current_dir(cwd)
+    .stdin(Stdio::null())
+    .stderr(Stdio::inherit())
+    .output()
+    .context(format!("failed to spawn `{cmd}`"))?;
+
+  if !output.status.success() {
+    bail!("`{cmd} {}` exited with {}", args.join(" "), output.status);
+  }
+  Ok(String::from_utf8_lossy(&output.stdout).to_string())
+}
 
 #[derive(Debug)]
 pub struct EnvReportOpts {
@@ -74,7 +89,7 @@ struct Summary {
   unresolved_workspace_deps: usize,
 }
 
-pub async fn execute(opts: EnvReportOpts) -> Result<()> {
+pub fn execute(opts: EnvReportOpts) -> Result<()> {
   let repo_root = std::fs::canonicalize(&opts.repo_root)
     .context(format!("resolving repo root: {}", opts.repo_root.display()))?;
   let cfg = RepoConfig::load(&repo_root, opts.config.as_deref())?;
@@ -82,11 +97,11 @@ pub async fn execute(opts: EnvReportOpts) -> Result<()> {
   eprintln!("Collecting environment report from {}", repo_root.display());
   eprintln!("{}", cfg.describe());
 
-  let workspaces = discover(&cfg, true).await?;
+  let workspaces = discover(&cfg, true)?;
   let workspace_names: HashSet<String> = workspaces.iter().map(|w| w.name.clone()).collect();
 
-  let tools = collect_tool_versions(&repo_root).await;
-  let git = collect_git_info(&repo_root).await;
+  let tools = collect_tool_versions(&repo_root);
+  let git = collect_git_info(&repo_root);
   let packages = collect_package_states(&repo_root, &workspaces, &workspace_names)?;
   let summary = summarize(&packages);
 
@@ -142,12 +157,12 @@ fn short_summary(r: &EnvReport) -> String {
   )
 }
 
-async fn collect_tool_versions(repo_root: &Path) -> ToolVersions {
+fn collect_tool_versions(repo_root: &Path) -> ToolVersions {
   ToolVersions {
-    node: first_line(run_capture("node", &["--version"], repo_root).await.ok()),
-    npm: first_line(run_capture("npm", &["--version"], repo_root).await.ok()),
-    yarn: first_line(run_capture("yarn", &["--version"], repo_root).await.ok()),
-    rustc: first_line(run_capture("rustc", &["--version"], repo_root).await.ok()),
+    node: first_line(run_capture("node", &["--version"], repo_root).ok()),
+    npm: first_line(run_capture("npm", &["--version"], repo_root).ok()),
+    yarn: first_line(run_capture("yarn", &["--version"], repo_root).ok()),
+    rustc: first_line(run_capture("rustc", &["--version"], repo_root).ok()),
     os: Some(format!(
       "{} {}",
       std::env::consts::OS,
@@ -161,21 +176,13 @@ fn first_line(s: Option<String>) -> Option<String> {
     .filter(|s| !s.is_empty())
 }
 
-async fn collect_git_info(repo_root: &Path) -> GitInfo {
+fn collect_git_info(repo_root: &Path) -> GitInfo {
   let mut g = GitInfo {
-    head_sha: first_line(
-      run_capture("git", &["rev-parse", "HEAD"], repo_root)
-        .await
-        .ok(),
-    ),
-    branch: first_line(
-      run_capture("git", &["rev-parse", "--abbrev-ref", "HEAD"], repo_root)
-        .await
-        .ok(),
-    ),
+    head_sha: first_line(run_capture("git", &["rev-parse", "HEAD"], repo_root).ok()),
+    branch: first_line(run_capture("git", &["rev-parse", "--abbrev-ref", "HEAD"], repo_root).ok()),
     ..Default::default()
   };
-  if let Ok(porcelain) = run_capture("git", &["status", "--porcelain"], repo_root).await {
+  if let Ok(porcelain) = run_capture("git", &["status", "--porcelain"], repo_root) {
     let lines: Vec<&str> = porcelain.lines().collect();
     g.working_tree_changes = lines.len();
     g.working_tree_sample = lines.iter().take(20).map(|l| l.to_string()).collect();

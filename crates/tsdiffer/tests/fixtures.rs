@@ -12,11 +12,11 @@ use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
 use tempfile::TempDir;
 use tsdiffer::commands::compare::{self, CompareOpts};
-use tsdiffer::commands::get_local::{self, GetLocalOpts};
-use tsdiffer::commands::get_published;
+use tsdiffer::commands::get_api::{self, GetApiOpts};
 use tsdiffer::config::RepoConfig;
+use tsdiffer::extract::{ExtractOpts, PackageEntry, extract_packages};
 use tsdiffer::health::HealthChecks;
-use tsdiffer::workspaces::{discover, discover_names};
+use tsdiffer::workspaces::discover;
 
 /// Deterministic mtime for materialized fixture files.
 const MTIME: Duration = Duration::from_secs(1_700_000_000);
@@ -178,9 +178,9 @@ fn local_config(root: &Path) -> Result<RepoConfig> {
 }
 
 /// Symlinks workspace packages into `node_modules/<name>` like yarn.
-async fn link_workspaces(cfg: &RepoConfig) -> Result<()> {
+fn link_workspaces(cfg: &RepoConfig) -> Result<()> {
   let canonical_root = cfg.repo_root.canonicalize()?;
-  for ws in discover(cfg, true).await? {
+  for ws in discover(cfg, true)? {
     let link = cfg.repo_root.join("node_modules").join(&ws.name);
     ensure!(
       fs::symlink_metadata(&link).is_err(),
@@ -230,7 +230,7 @@ fn sources<'a>(sides: &[&'a Side]) -> Vec<(&'a str, &'a str)> {
     .collect()
 }
 
-async fn run(case: &Case) -> Result<String> {
+fn run(case: &Case) -> Result<String> {
   let roots = [TempDir::new()?, TempDir::new()?];
   let out = TempDir::new()?;
   let sides = [("base", &case.base), ("branch", &case.branch)];
@@ -248,8 +248,8 @@ async fn run(case: &Case) -> Result<String> {
     let out_dir = out.path().join(label);
     match side.layout {
       Layout::Local => {
-        link_workspaces(&local_config(root.path())?).await?;
-        get_local::execute(GetLocalOpts {
+        link_workspaces(&local_config(root.path())?)?;
+        get_api::execute(GetApiOpts {
           repo_root: root.path().to_path_buf(),
           output_dir: out_dir.clone(),
           config: None,
@@ -257,28 +257,25 @@ async fn run(case: &Case) -> Result<String> {
           allow_failures: false,
           health: HealthChecks::default(),
         })
-        .await
         .with_context(|| format!("extracting {label}"))?;
       }
       Layout::Published => {
         let nm_dir = root.path().join("node_modules");
-        let names: Vec<String> = discover_names(&local_cfg)
-          .await?
+        let entries: Vec<PackageEntry> = discover(&local_cfg, false)?
           .into_iter()
+          .map(|w| w.name)
           .filter(|name| nm_dir.join(name).is_dir())
+          .map(|name| PackageEntry {
+            dir: nm_dir.join(&name),
+            name,
+            private: false,
+          })
           .collect();
-        // As `get_local::execute` does, so an empty side still compares.
+        // As `get_api::execute` does, so an empty side still compares.
         fs::create_dir_all(&out_dir)?;
-        get_published::extract_installed(
-          &local_cfg,
-          &names,
-          &nm_dir,
-          &out_dir,
-          false,
-          HealthChecks::default(),
-        )
-        .await
-        .with_context(|| format!("extracting {label}"))?;
+        let mut opts = ExtractOpts::new(out_dir.clone()).with_config(&local_cfg);
+        opts.allow_empty = true;
+        extract_packages(&entries, &opts).with_context(|| format!("extracting {label}"))?;
       }
     }
     extracted_lines.push(format!(
@@ -322,7 +319,6 @@ async fn run(case: &Case) -> Result<String> {
 
 #[test]
 fn report() {
-  let rt = tokio::runtime::Runtime::new().unwrap();
   insta::glob!("fixtures/*.txtar", |path| {
     let name = path
       .file_stem()
@@ -330,8 +326,7 @@ fn report() {
       .expect("case file name");
     let text = fs::read_to_string(path).expect("reading the case");
     let case = load_case(name, &text).unwrap_or_else(|e| panic!("{e:?}"));
-    let snapshot = rt
-      .block_on(run(&case))
+    let snapshot = run(&case)
       .with_context(|| format!("fixture case `{name}`"))
       .unwrap_or_else(|e| panic!("{e:?}"));
     let mut settings = insta::Settings::clone_current();

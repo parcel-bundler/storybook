@@ -1,6 +1,6 @@
 # Configuration and Workspace Discovery Specification
 
-This document specifies how `tsdiff` loads optional configuration files, resolves defaults, discovers workspace packages, filters exclusions, and resolves pinned peer versions.
+This document specifies how `tsdiff` loads optional configuration files, resolves defaults, discovers workspace packages, and filters exclusions.
 
 ## 1. Configuration File Discovery
 
@@ -20,7 +20,6 @@ Configuration files are JSON objects using `camelCase` keys. All fields are opti
 | --------------- | ------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `workspaces`    | `string[] \| null` | `null`    | Workspace package globs relative to the repository root. Entries prefixed with `!` act as exclusion patterns.                              |
 | `exclude`       | `string[]`         | `[]`      | Workspace-relative glob patterns of package directories to omit from discovery.                                                            |
-| `pinnedPeers`   | `string[]`         | `[]`      | Package names to install alongside published packages during `get-published-api`, pinned to the versions installed in the local workspace. |
 | `allowFailures` | `boolean`          | `false`   | Continue past per-package extraction failures and report them instead of failing immediately.                                              |
 | `display`       | `DisplayConfig`    | see below | Report formatting and noise-reduction options for `compare`.                                                                               |
 
@@ -66,11 +65,3 @@ Workspace discovery enumerates packages under a repository root.
 - **Manifest validation:** Each candidate workspace directory must contain a readable `package.json` with a string `name` field to be discovered.
 - **Private packages:** Packages with `"private": true` in `package.json` are excluded by default. Commands that support `--include-private` (such as `inspect`) include them when requested.
 - **Deduplication and ordering:** Discovered packages are deduplicated and sorted lexicographically by package `name`.
-
-## 4. Pinned Peer Version Resolution
-
-During `get-published-api`, each package name listed in `pinnedPeers` is resolved against the local workspace so published packages are extracted against compatible ambient/peer types (such as `react` or `@types/react`):
-
-1. Locate the package's installed version from `node_modules/<pkg>/package.json` under the repository root (walking up if necessary) or fall back to declared dependency/devDependency ranges in the root `package.json` if resolvable to a concrete version.
-2. If the resolved version is missing, empty, `"*"`, `"latest"`, or uses a workspace protocol (such as `workspace:*`), `tsdiff` emits a warning on stderr and installs the peer at `"latest"`.
-3. Otherwise, the exact resolved version is pinned in the isolated published-package install manifest.

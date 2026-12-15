@@ -9,7 +9,7 @@ use crate::output_dir::clear_output_dir;
 use crate::workspaces::discover;
 
 #[derive(Debug)]
-pub struct GetLocalOpts {
+pub struct GetApiOpts {
   pub repo_root: PathBuf,
   pub output_dir: PathBuf,
   pub config: Option<PathBuf>,
@@ -18,14 +18,13 @@ pub struct GetLocalOpts {
   pub health: HealthChecks,
 }
 
-pub async fn execute(opts: GetLocalOpts) -> Result<()> {
+pub fn execute(opts: GetApiOpts) -> Result<()> {
   let t_total = std::time::Instant::now();
   let cfg = RepoConfig::load(&opts.repo_root, opts.config.as_deref())?;
   eprintln!("{}", cfg.describe());
 
   let t_discover = std::time::Instant::now();
-  let entries: Vec<PackageEntry> = discover(&cfg, false)
-    .await?
+  let entries: Vec<PackageEntry> = discover(&cfg, false)?
     .into_iter()
     .map(|w| PackageEntry {
       name: w.name,
@@ -49,7 +48,7 @@ pub async fn execute(opts: GetLocalOpts) -> Result<()> {
   if !any_types_entry_found(&entries) {
     anyhow::bail!(
       "No built declarations found for any of the {} discovered packages. \
-             `get-local-api` expects a Yarn workspace of publish-ready packages with built `.d.ts` files.",
+             `get-api` expects a workspace of publish-ready packages with built `.d.ts` files.",
       entries.len()
     );
   }
@@ -66,11 +65,10 @@ pub async fn execute(opts: GetLocalOpts) -> Result<()> {
         .with_config(&cfg)
         .allowing_failures(opts.allow_failures)
     },
-  )
-  .await?;
+  )?;
   let extract_elapsed = t_extract.elapsed();
 
-  eprintln!("\nLocal API extracted to {}", opts.output_dir.display());
+  eprintln!("\nAPI extracted to {}", opts.output_dir.display());
   if opts.timing {
     eprintln!(
       "Timing: discover={:.2}s extract={:.2}s total={:.2}s",

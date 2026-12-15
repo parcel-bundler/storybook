@@ -2,10 +2,9 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{Command, Stdio};
 
-use anyhow::{Context, Result};
-use tokio::process::Command;
+use anyhow::Result;
 
 use crate::config::{RepoConfig, is_excluded};
 
@@ -16,13 +15,13 @@ pub struct Workspace {
   pub private: bool,
 }
 
-pub async fn discover(cfg: &RepoConfig, include_private: bool) -> Result<Vec<Workspace>> {
+pub fn discover(cfg: &RepoConfig, include_private: bool) -> Result<Vec<Workspace>> {
   let root = cfg
     .repo_root
     .canonicalize()
     .unwrap_or_else(|_| cfg.repo_root.clone());
 
-  let dirs = match yarn_locations(&root).await {
+  let dirs = match yarn_locations(&root) {
     Some(dirs) => dirs,
     None => glob_locations(&root, cfg),
   };
@@ -71,7 +70,7 @@ pub async fn discover(cfg: &RepoConfig, include_private: bool) -> Result<Vec<Wor
   Ok(found.into_values().collect())
 }
 
-async fn yarn_locations(root: &Path) -> Option<Vec<PathBuf>> {
+fn yarn_locations(root: &Path) -> Option<Vec<PathBuf>> {
   if !root.join("yarn.lock").exists() && !root.join(".yarnrc.yml").exists() {
     return None;
   }
@@ -83,7 +82,6 @@ async fn yarn_locations(root: &Path) -> Option<Vec<PathBuf>> {
     .stdout(Stdio::piped())
     .stderr(Stdio::piped())
     .output()
-    .await
     .ok()?;
 
   if !output.status.success() {
@@ -149,17 +147,6 @@ fn glob_locations(root: &Path, cfg: &RepoConfig) -> Vec<PathBuf> {
   dirs
 }
 
-pub async fn discover_names(cfg: &RepoConfig) -> Result<Vec<String>> {
-  Ok(
-    discover(cfg, false)
-      .await
-      .context("discovering workspace packages")?
-      .into_iter()
-      .map(|w| w.name)
-      .collect(),
-  )
-}
-
 #[cfg(test)]
 mod tests {
   use super::*;
@@ -198,8 +185,8 @@ mod tests {
     dir
   }
 
-  #[tokio::test]
-  async fn discovers_packages_at_every_configured_depth() {
+  #[test]
+  fn discovers_packages_at_every_configured_depth() {
     let dir = fixture();
     fs::write(
       dir.path().join("tsdiff.json"),
@@ -209,7 +196,6 @@ mod tests {
     let cfg = RepoConfig::load(dir.path(), None).unwrap();
 
     let names: Vec<String> = discover(&cfg, false)
-      .await
       .unwrap()
       .into_iter()
       .map(|w| w.name)
@@ -225,8 +211,8 @@ mod tests {
     );
   }
 
-  #[tokio::test]
-  async fn private_packages_are_opt_in() {
+  #[test]
+  fn private_packages_are_opt_in() {
     let dir = fixture();
     fs::write(
       dir.path().join("tsdiff.json"),
@@ -235,17 +221,17 @@ mod tests {
     .unwrap();
     let cfg = RepoConfig::load(dir.path(), None).unwrap();
 
-    let public = discover(&cfg, false).await.unwrap();
+    let public = discover(&cfg, false).unwrap();
     assert!(!public.iter().any(|w| w.name == "@internal/secret"));
 
-    let all = discover(&cfg, true).await.unwrap();
+    let all = discover(&cfg, true).unwrap();
     let secret = all.iter().find(|w| w.name == "@internal/secret").unwrap();
     assert!(secret.private);
     assert!(!all.iter().any(|w| w.name == "root"));
   }
 
-  #[tokio::test]
-  async fn excluded_subtrees_are_dropped() {
+  #[test]
+  fn excluded_subtrees_are_dropped() {
     let dir = fixture();
     fs::write(
       dir.path().join("tsdiff.json"),
@@ -253,27 +239,26 @@ mod tests {
     )
     .unwrap();
     let cfg = RepoConfig::load(dir.path(), None).unwrap();
-    let all = discover(&cfg, true).await.unwrap();
+    let all = discover(&cfg, true).unwrap();
     assert!(!all.iter().any(|w| w.name == "@dev/docs"));
   }
 
-  #[tokio::test]
-  async fn without_an_exclusion_dev_packages_are_kept() {
+  #[test]
+  fn without_an_exclusion_dev_packages_are_kept() {
     let dir = fixture();
     let cfg = RepoConfig::load(dir.path(), None).unwrap();
-    let all = discover(&cfg, true).await.unwrap();
+    let all = discover(&cfg, true).unwrap();
     assert!(all.iter().any(|w| w.name == "@dev/docs"));
   }
 
-  #[tokio::test]
-  async fn a_single_package_repo_discovers_its_root() {
+  #[test]
+  fn a_single_package_repo_discovers_its_root() {
     let dir = TempDir::new().unwrap();
     write_pkg(dir.path(), r#"{"name":"solo","version":"1.0.0"}"#);
     let cfg = RepoConfig::load(dir.path(), None).unwrap();
     assert_eq!(cfg.workspaces, vec![".".to_string()]);
 
     let names: Vec<String> = discover(&cfg, false)
-      .await
       .unwrap()
       .into_iter()
       .map(|w| w.name)
@@ -281,8 +266,8 @@ mod tests {
     assert_eq!(names, vec!["solo".to_string()]);
   }
 
-  #[tokio::test]
-  async fn node_modules_are_never_treated_as_workspaces() {
+  #[test]
+  fn node_modules_are_never_treated_as_workspaces() {
     let dir = TempDir::new().unwrap();
     write_pkg(
       dir.path(),
@@ -301,7 +286,6 @@ mod tests {
 
     let cfg = RepoConfig::load(dir.path(), None).unwrap();
     let names: Vec<String> = discover(&cfg, true)
-      .await
       .unwrap()
       .into_iter()
       .map(|w| w.name)
@@ -309,8 +293,8 @@ mod tests {
     assert_eq!(names, vec!["a".to_string()]);
   }
 
-  #[tokio::test]
-  async fn overlapping_globs_do_not_duplicate_packages() {
+  #[test]
+  fn overlapping_globs_do_not_duplicate_packages() {
     let dir = TempDir::new().unwrap();
     write_pkg(dir.path(), r#"{"name":"root","private":true}"#);
     write_pkg(&dir.path().join("packages/a"), r#"{"name":"a"}"#);
@@ -321,11 +305,11 @@ mod tests {
     .unwrap();
 
     let cfg = RepoConfig::load(dir.path(), None).unwrap();
-    assert_eq!(discover(&cfg, true).await.unwrap().len(), 1);
+    assert_eq!(discover(&cfg, true).unwrap().len(), 1);
   }
 
-  #[tokio::test]
-  async fn negated_workspace_entries_act_as_exclusions() {
+  #[test]
+  fn negated_workspace_entries_act_as_exclusions() {
     let dir = fixture();
     fs::write(
       dir.path().join("tsdiff.json"),
@@ -333,13 +317,13 @@ mod tests {
     )
     .unwrap();
     let cfg = RepoConfig::load(dir.path(), None).unwrap();
-    let all = discover(&cfg, true).await.unwrap();
+    let all = discover(&cfg, true).unwrap();
     assert!(!all.iter().any(|w| w.name == "@dev/docs"));
     assert!(all.iter().any(|w| w.name == "@react-aria/button"));
   }
 
-  #[tokio::test]
-  async fn discovery_never_bails_on_a_non_workspace_repo() {
+  #[test]
+  fn discovery_never_bails_on_a_non_workspace_repo() {
     let dir = TempDir::new().unwrap();
     fs::write(
       dir.path().join("package.json"),
@@ -347,12 +331,12 @@ mod tests {
     )
     .unwrap();
     let cfg = RepoConfig::load(dir.path(), None).unwrap();
-    let result = discover(&cfg, false).await.unwrap();
+    let result = discover(&cfg, false).unwrap();
     assert!(result.is_empty());
   }
 
-  #[tokio::test]
-  async fn malformed_manifests_are_skipped_not_fatal() {
+  #[test]
+  fn malformed_manifests_are_skipped_not_fatal() {
     let dir = TempDir::new().unwrap();
     write_pkg(
       dir.path(),
@@ -364,7 +348,6 @@ mod tests {
 
     let cfg = RepoConfig::load(dir.path(), None).unwrap();
     let names: Vec<String> = discover(&cfg, true)
-      .await
       .unwrap()
       .into_iter()
       .map(|w| w.name)

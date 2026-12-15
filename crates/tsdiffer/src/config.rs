@@ -66,7 +66,6 @@ impl DisplayConfig {
 struct ConfigFile {
   workspaces: Option<Vec<String>>,
   exclude: Option<Vec<String>>,
-  pinned_peers: Option<Vec<String>>,
   allow_failures: Option<bool>,
   display: Option<DisplayConfig>,
 }
@@ -77,7 +76,6 @@ pub struct RepoConfig {
   pub config_path: Option<PathBuf>,
   pub workspaces: Vec<String>,
   pub exclude: Vec<String>,
-  pub pinned_peers: Vec<String>,
   pub allow_failures: bool,
   pub display: DisplayConfig,
 }
@@ -115,7 +113,6 @@ impl RepoConfig {
       config_path,
       workspaces,
       exclude,
-      pinned_peers: file.pinned_peers.unwrap_or_default(),
       allow_failures: file.allow_failures.unwrap_or(false),
       display: file.display.unwrap_or_default(),
     })
@@ -403,7 +400,6 @@ mod tests {
     assert!(cfg.config_path.is_none());
     assert_eq!(cfg.workspaces, vec!["packages/*".to_string()]);
     assert!(cfg.exclude.is_empty());
-    assert!(cfg.pinned_peers.is_empty());
   }
 
   #[test]
@@ -416,14 +412,13 @@ mod tests {
     .unwrap();
     std::fs::write(
       dir.path().join("tsdiff.json"),
-      r#"{"exclude":["packages/dev/**"],"pinnedPeers":["react"]}"#,
+      r#"{"exclude":["packages/dev/**"]}"#,
     )
     .unwrap();
 
     let cfg = RepoConfig::load(dir.path(), None).unwrap();
     assert_eq!(cfg.config_path, Some(dir.path().join("tsdiff.json")));
     assert_eq!(cfg.exclude, vec!["packages/dev/**".to_string()]);
-    assert_eq!(cfg.pinned_peers, vec!["react".to_string()]);
   }
 
   #[test]
