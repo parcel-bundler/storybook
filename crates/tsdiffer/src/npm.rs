@@ -146,7 +146,7 @@ pub async fn get_published_packages(
   let local_packages = names;
   let client = reqwest::Client::builder().user_agent("tsdiff").build()?;
 
-  println!(
+  eprintln!(
     "Checking {} packages against npm registry (concurrency: {concurrency})...",
     local_packages.len()
   );
@@ -196,7 +196,7 @@ pub async fn get_published_packages(
     }
   }
 
-  println!("Found {} published packages", published.len());
+  eprintln!("Found {} published packages", published.len());
   Ok(published)
 }
 

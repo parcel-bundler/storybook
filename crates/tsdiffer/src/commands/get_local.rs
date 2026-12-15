@@ -21,7 +21,7 @@ pub struct GetLocalOpts {
 pub async fn execute(opts: GetLocalOpts) -> Result<()> {
   let t_total = std::time::Instant::now();
   let cfg = RepoConfig::load(&opts.repo_root, opts.config.as_deref())?;
-  println!("{}", cfg.describe());
+  eprintln!("{}", cfg.describe());
 
   let t_discover = std::time::Instant::now();
   let entries: Vec<PackageEntry> = discover(&cfg, false)
@@ -34,7 +34,7 @@ pub async fn execute(opts: GetLocalOpts) -> Result<()> {
     })
     .collect();
   let discover_elapsed = t_discover.elapsed();
-  println!("Discovered {} public packages", entries.len());
+  eprintln!("Discovered {} public packages", entries.len());
 
   if entries.is_empty() {
     anyhow::bail!(
@@ -70,9 +70,9 @@ pub async fn execute(opts: GetLocalOpts) -> Result<()> {
   .await?;
   let extract_elapsed = t_extract.elapsed();
 
-  println!("\nLocal API extracted to {}", opts.output_dir.display());
+  eprintln!("\nLocal API extracted to {}", opts.output_dir.display());
   if opts.timing {
-    println!(
+    eprintln!(
       "Timing: discover={:.2}s extract={:.2}s total={:.2}s",
       discover_elapsed.as_secs_f64(),
       extract_elapsed.as_secs_f64(),

@@ -5,12 +5,12 @@ use anyhow::{Context, Result, bail};
 use tokio::process::Command;
 
 pub async fn run_npm_install(args: &[&str], cwd: &Path) -> Result<()> {
-  println!("  $ npm {}", args.join(" "));
+  eprintln!("  $ npm {}", args.join(" "));
   let output = Command::new("npm")
     .args(args)
     .current_dir(cwd)
     .stdin(Stdio::null())
-    .stdout(Stdio::inherit())
+    .stdout(Stdio::from(std::io::stderr()))
     .stderr(Stdio::piped())
     .output()
     .await

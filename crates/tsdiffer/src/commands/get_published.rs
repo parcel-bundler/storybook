@@ -106,7 +106,7 @@ fn remove_previous_install(dir: &Path) -> Result<()> {
 pub async fn execute(opts: GetPublishedOpts) -> Result<()> {
   let t_total = std::time::Instant::now();
   let cfg = RepoConfig::load(&opts.repo_root, opts.config.as_deref())?;
-  println!("{}", cfg.describe());
+  eprintln!("{}", cfg.describe());
 
   let protected: Vec<&Path> = std::iter::once(opts.repo_root.as_path())
     .chain(opts.install_dir.as_deref())
@@ -115,7 +115,7 @@ pub async fn execute(opts: GetPublishedOpts) -> Result<()> {
 
   let t_discover = std::time::Instant::now();
   let names = discover_names(&cfg).await?;
-  println!("Discovered {} public packages", names.len());
+  eprintln!("Discovered {} public packages", names.len());
   if names.is_empty() {
     anyhow::bail!(
       "No workspace packages found under {}. Check the `workspaces` globs \
@@ -140,7 +140,7 @@ pub async fn execute(opts: GetPublishedOpts) -> Result<()> {
       tmp.path()
     }
   };
-  println!("Working in {}", install_dir.display());
+  eprintln!("Working in {}", install_dir.display());
 
   let tag = &opts.tag;
   let mut deps: Vec<(String, String)> = published
@@ -161,14 +161,14 @@ pub async fn execute(opts: GetPublishedOpts) -> Result<()> {
         )
       })?;
       let resolved = if is_wildcard_version(&version) {
-        println!(
+        eprintln!(
           "  warn: local version of {peer} is `{version}` — resolving via npm `latest` instead"
         );
         "latest".to_string()
       } else {
         version
       };
-      println!("  Pinning {peer}@{resolved} (matching local)");
+      eprintln!("  Pinning {peer}@{resolved} (matching local)");
       deps.push((peer.to_string(), resolved));
     }
   }
@@ -181,10 +181,10 @@ pub async fn execute(opts: GetPublishedOpts) -> Result<()> {
   let nm_dir = install_dir.join("node_modules");
   let t_install = std::time::Instant::now();
   if plan == InstallPlan::Reuse {
-    println!("Reusing the install in {}", install_dir.display());
+    eprintln!("Reusing the install in {}", install_dir.display());
   } else {
     if plan == InstallPlan::Reinstall {
-      println!(
+      eprintln!(
         "Replacing the previous install in {}",
         install_dir.display()
       );
@@ -194,7 +194,7 @@ pub async fn execute(opts: GetPublishedOpts) -> Result<()> {
       .with_context(|| format!("creating {}", install_dir.display()))?;
     write_package_json(install_dir, &manifest)?;
 
-    println!("Installing {} packages from npm...", deps.len());
+    eprintln!("Installing {} packages from npm...", deps.len());
     run_npm_install(
       &["install", "--no-audit", "--no-fund", "--ignore-scripts"],
       install_dir,
@@ -216,9 +216,9 @@ pub async fn execute(opts: GetPublishedOpts) -> Result<()> {
   .await?;
   let extract_elapsed = t_extract.elapsed();
 
-  println!("\nPublished API extracted to {}", opts.output_dir.display());
+  eprintln!("\nPublished API extracted to {}", opts.output_dir.display());
   if opts.timing {
-    println!(
+    eprintln!(
       "Timing: discover={:.2}s install={:.2}s extract={:.2}s total={:.2}s",
       discover_elapsed.as_secs_f64(),
       install_elapsed.as_secs_f64(),

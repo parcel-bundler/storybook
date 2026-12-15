@@ -58,6 +58,16 @@ test('bin/tsdiff computes platform candidate packages in priority order', () => 
     '@parcel/tsdiffer-linux-arm64-gnu'
   ]);
   assert.deepEqual(launcher.candidates('win32', 'x64', false), ['@parcel/tsdiffer-win32-x64-msvc']);
+  assert.deepEqual(launcher.rustTriples('darwin', 'arm64', false), ['aarch64-apple-darwin']);
+  assert.deepEqual(launcher.rustTriples('linux', 'x64', false), [
+    'x86_64-unknown-linux-gnu',
+    'x86_64-unknown-linux-musl'
+  ]);
+  assert.deepEqual(launcher.rustTriples('linux', 'arm64', true), [
+    'aarch64-unknown-linux-musl',
+    'aarch64-unknown-linux-gnu'
+  ]);
+  assert.deepEqual(launcher.rustTriples('win32', 'x64', false), ['x86_64-pc-windows-msvc']);
   assert.equal(launcher.executableFor('win32'), 'tsdiff.exe');
   assert.equal(launcher.executableFor('linux'), 'tsdiff');
 });
@@ -107,7 +117,19 @@ test('bin/tsdiff resolves local release then debug builds and forwards args/exit
   assert.equal(fromDebug.status, 7);
   assert.equal(fromDebug.stdout.trim(), 'debug:compare --ci');
 
-  // Release build takes precedence over debug build.
+  // Target-triple release build (from `cargo build --target <triple>`) beats debug.
+  const triple = launcher.rustTriples()[0];
+  if (triple) {
+    const tripleReleaseBin = path.join(root, 'target', triple, 'release', 'tsdiff');
+    writeExecutableScript(tripleReleaseBin, '#!/bin/sh\necho "triple-release:$*"\nexit 0\n');
+    const fromTripleRelease = spawnSync(process.execPath, [binCopy, '--version'], {
+      encoding: 'utf8'
+    });
+    assert.equal(fromTripleRelease.status, 0);
+    assert.equal(fromTripleRelease.stdout.trim(), 'triple-release:--version');
+  }
+
+  // Host release build takes precedence over target-triple and debug builds.
   const releaseBin = path.join(root, 'target', 'release', 'tsdiff');
   writeExecutableScript(releaseBin, '#!/bin/sh\necho "release:$*"\nexit 0\n');
   const fromRelease = spawnSync(process.execPath, [binCopy, '--version'], {encoding: 'utf8'});

@@ -121,7 +121,7 @@ fn get_local_api_fails_when_too_many_exports_are_any() {
     "{stderr}"
   );
   assert!(
-    stderr.ends_with(
+    stderr.contains(
       "health: 1 package, 2 exports, 1 extracted as `any` (50.0%; at most 50.0% \
              allowed), 0 unsupported nodes, 0 exports missing from api.json\n"
     ),
@@ -325,7 +325,7 @@ fn deny_dropped_exports_fails_a_run_with_exports_missing_from_api_json() {
     stderr.contains("  warn foo: 1 export missing from api.json: `N` (namespace)\n"),
     "{stderr}"
   );
-  assert!(stderr.ends_with(summary), "{stderr}");
+  assert!(stderr.contains(summary), "{stderr}");
 
   std::fs::remove_dir_all(&out).unwrap();
   let (status, stderr) = run(&["--deny-dropped-exports"]);
@@ -343,6 +343,35 @@ fn deny_dropped_exports_fails_a_run_with_exports_missing_from_api_json() {
     "{stderr}"
   );
   assert!(out.join("foo/dist/api.json").is_file());
+}
+
+#[test]
+fn get_local_api_writes_progress_and_timing_to_stderr_only() {
+  let dir = TempDir::new().unwrap();
+  let repo = write_repo(dir.path(), "foo", "export declare const ok: number;\n");
+  let out = dir.path().join("out");
+
+  let output = Command::new(env!("CARGO_BIN_EXE_tsdiff"))
+    .arg("get-local-api")
+    .arg("--repo-root")
+    .arg(&repo)
+    .arg("--output")
+    .arg(&out)
+    .arg("--timing")
+    .output()
+    .unwrap();
+
+  let stdout = String::from_utf8(output.stdout).unwrap();
+  let stderr = String::from_utf8(output.stderr).unwrap();
+  assert!(output.status.success(), "{stderr}");
+  assert!(
+    stdout.is_empty(),
+    "expected empty stdout for get-local-api, got:\n{stdout}"
+  );
+  assert!(stderr.contains("Discovered 1 public packages"), "{stderr}");
+  assert!(stderr.contains("  ✓ foo"), "{stderr}");
+  assert!(stderr.contains("Local API extracted to"), "{stderr}");
+  assert!(stderr.contains("Timing: discover="), "{stderr}");
 }
 
 #[tokio::test]

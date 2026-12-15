@@ -194,7 +194,7 @@ impl<'a> Report<'a> {
       }))?,
     )
     .with_context(|| format!("writing output for {}", entry.name))?;
-    println!("  ✓ {}", entry.name);
+    eprintln!("  ✓ {}", entry.name);
     Ok(())
   }
 
@@ -251,7 +251,7 @@ pub(crate) const WORKER_STACK_SIZE: usize = 128 << 20;
 pub async fn extract_packages(entries: &[PackageEntry], opts: &ExtractOpts) -> Result<()> {
   if entries.is_empty() {
     if opts.allow_empty {
-      println!("No packages discovered (allow_empty set) — nothing to extract.");
+      eprintln!("No packages discovered (allow_empty set) — nothing to extract.");
       return Ok(());
     }
     bail!(

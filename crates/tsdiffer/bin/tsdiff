@@ -33,6 +33,25 @@ function isMusl() {
   }
 }
 
+function rustTriples(platform = process.platform, arch = process.arch, musl = isMusl()) {
+  const cpu = arch === 'arm64' ? 'aarch64' : arch === 'x64' ? 'x86_64' : null;
+  if (!cpu) {
+    return [];
+  }
+  if (platform === 'darwin') {
+    return [`${cpu}-apple-darwin`];
+  }
+  if (platform === 'linux') {
+    return musl
+      ? [`${cpu}-unknown-linux-musl`, `${cpu}-unknown-linux-gnu`]
+      : [`${cpu}-unknown-linux-gnu`, `${cpu}-unknown-linux-musl`];
+  }
+  if (platform === 'win32' && cpu === 'x86_64') {
+    return ['x86_64-pc-windows-msvc'];
+  }
+  return [];
+}
+
 function resolvePublished(
   pkgs = candidates(),
   executable = executableFor(),
@@ -46,13 +65,21 @@ function resolvePublished(
   return null;
 }
 
-function resolveLocalBuild(crateRoot = path.join(__dirname, '..'), executable = executableFor()) {
+function resolveLocalBuild(
+  crateRoot = path.join(__dirname, '..'),
+  executable = executableFor(),
+  triples = rustTriples()
+) {
   const workspaceRoot = path.join(crateRoot, '..', '..');
   for (const root of [workspaceRoot, crateRoot]) {
     for (const profile of ['release', 'debug']) {
-      const candidate = path.join(root, 'target', profile, executable);
-      if (fs.existsSync(candidate)) {
-        return candidate;
+      for (const candidate of [
+        path.join(root, 'target', profile, executable),
+        ...triples.map(triple => path.join(root, 'target', triple, profile, executable))
+      ]) {
+        if (fs.existsSync(candidate)) {
+          return candidate;
+        }
       }
     }
   }
@@ -103,6 +130,7 @@ if (require.main === module) {
     BIN_NAME,
     executableFor,
     candidates,
+    rustTriples,
     isMusl,
     resolvePublished,
     resolveLocalBuild
