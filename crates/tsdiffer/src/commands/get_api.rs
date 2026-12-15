@@ -1,0 +1,87 @@
+use std::path::PathBuf;
+
+use anyhow::{Context, Result};
+
+use crate::config::RepoConfig;
+use crate::extract::{ExtractOpts, PackageEntry, TypesEntry, extract_packages, find_types_entry};
+use crate::health::HealthChecks;
+use crate::output_dir::clear_output_dir;
+use crate::workspaces::discover;
+
+#[derive(Debug)]
+pub struct GetApiOpts {
+  pub repo_root: PathBuf,
+  pub output_dir: PathBuf,
+  pub config: Option<PathBuf>,
+  pub timing: bool,
+  pub allow_failures: bool,
+  pub health: HealthChecks,
+}
+
+pub fn execute(opts: GetApiOpts) -> Result<()> {
+  let t_total = std::time::Instant::now();
+  let cfg = RepoConfig::load(&opts.repo_root, opts.config.as_deref())?;
+  eprintln!("{}", cfg.describe());
+
+  let t_discover = std::time::Instant::now();
+  let entries: Vec<PackageEntry> = discover(&cfg, false)?
+    .into_iter()
+    .map(|w| PackageEntry {
+      name: w.name,
+      dir: w.location,
+      private: w.private,
+    })
+    .collect();
+  let discover_elapsed = t_discover.elapsed();
+  eprintln!("Discovered {} public packages", entries.len());
+
+  if entries.is_empty() {
+    anyhow::bail!(
+      "No workspace packages found under {}. Check the `workspaces` globs \
+             (currently [{}]) — set them explicitly in tsdiff.json if this workspace \
+             has an unusual layout.",
+      opts.repo_root.display(),
+      cfg.workspaces.join(", ")
+    );
+  }
+
+  if !any_types_entry_found(&entries) {
+    anyhow::bail!(
+      "No built declarations found for any of the {} discovered packages. \
+             `get-api` expects a workspace of publish-ready packages with built `.d.ts` files.",
+      entries.len()
+    );
+  }
+
+  clear_output_dir(&opts.output_dir, &[opts.repo_root.as_path()])?;
+  std::fs::create_dir_all(&opts.output_dir).context("creating output directory")?;
+
+  let t_extract = std::time::Instant::now();
+  extract_packages(
+    &entries,
+    &ExtractOpts {
+      health: opts.health,
+      ..ExtractOpts::new(opts.output_dir.clone())
+        .with_config(&cfg)
+        .allowing_failures(opts.allow_failures)
+    },
+  )?;
+  let extract_elapsed = t_extract.elapsed();
+
+  eprintln!("\nAPI extracted to {}", opts.output_dir.display());
+  if opts.timing {
+    eprintln!(
+      "Timing: discover={:.2}s extract={:.2}s total={:.2}s",
+      discover_elapsed.as_secs_f64(),
+      extract_elapsed.as_secs_f64(),
+      t_total.elapsed().as_secs_f64(),
+    );
+  }
+  Ok(())
+}
+
+fn any_types_entry_found(entries: &[PackageEntry]) -> bool {
+  entries
+    .iter()
+    .any(|entry| matches!(find_types_entry(&entry.dir).0, TypesEntry::Found(_)))
+}

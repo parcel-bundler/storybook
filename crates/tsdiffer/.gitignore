@@ -1,0 +1,10 @@
+# Rust build artifacts
+target/
+
+# Generated API snapshots produced by running the tool
+# (dist/ is also covered by the root .gitignore, this makes it explicit)
+dist/
+
+# Publishable npm tree and packed tarballs staged by scripts/
+npm/
+npm-tarballs/

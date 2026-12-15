@@ -1,0 +1,26 @@
+{
+  "name": "@parcel/tsdiffer",
+  "version": "0.1.0-alpha.1",
+  "private": false,
+  "description": "Compare the public TypeScript API of a package or monorepo across two builds.",
+  "license": "MIT",
+  "repository": "https://github.com/parcel-bundler/storybook",
+  "bin": {
+    "tsdiff": "bin/tsdiff",
+    "tsdiffer": "bin/tsdiff"
+  },
+  "files": [
+    "bin",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "cargo test -p tsdiffer && node --test scripts/*.test.mjs",
+    "build:npm": "node scripts/build-npm-packages.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

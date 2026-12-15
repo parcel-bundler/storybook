@@ -1,0 +1,37 @@
+[package]
+name = "tsdiffer"
+version = "0.1.0-alpha.1"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/parcel-bundler/storybook"
+description = "Compare the public TypeScript API of a package or monorepo across two builds."
+publish = false
+
+[[bin]]
+name = "tsdiff"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+similar = { version = "2", features = ["text"] }
+glob = "0.3"
+colored = "2"
+indexmap = { version = "2", features = ["serde"] }
+anyhow = "1"
+ts-doc = { path = "../ts-doc" }
+# Validates and rewrites declaration files before ts-doc parses them. Keep the
+# major version equal to ts-doc's so Cargo builds a single copy.
+swc_core = { version = "75", features = [
+  "common",
+  "ecma_ast",
+  "ecma_parser",
+  "ecma_parser_typescript",
+  "ecma_transforms",
+  "ecma_visit"
+] }
+
+[dev-dependencies]
+insta = { version = "1", features = ["glob", "json"] }
+tempfile = "3"

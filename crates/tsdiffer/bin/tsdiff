@@ -1,0 +1,138 @@
+#!/usr/bin/env node
+'use strict';
+
+// Resolves and executes the platform-specific `tsdiff` binary (or a local cargo build).
+
+const fs = require('fs');
+const path = require('path');
+
+const PACKAGE_NAME = '@parcel/tsdiffer';
+const BIN_NAME = 'tsdiff';
+
+function executableFor(platform = process.platform) {
+  return platform === 'win32' ? `${BIN_NAME}.exe` : BIN_NAME;
+}
+
+// Try both glibc and musl on Linux in case the package manager ignored `libc`.
+function candidates(platform = process.platform, arch = process.arch, musl = isMusl()) {
+  const base = `${PACKAGE_NAME}-${platform}-${arch}`;
+  if (platform === 'linux') {
+    return musl ? [`${base}-musl`, `${base}-gnu`] : [`${base}-gnu`, `${base}-musl`];
+  }
+  if (platform === 'win32') {
+    return [`${base}-msvc`];
+  }
+  return [base];
+}
+
+function isMusl() {
+  try {
+    return fs.readdirSync('/lib').some(entry => entry.startsWith('ld-musl-'));
+  } catch {
+    return false;
+  }
+}
+
+function rustTriples(platform = process.platform, arch = process.arch, musl = isMusl()) {
+  const cpu = arch === 'arm64' ? 'aarch64' : arch === 'x64' ? 'x86_64' : null;
+  if (!cpu) {
+    return [];
+  }
+  if (platform === 'darwin') {
+    return [`${cpu}-apple-darwin`];
+  }
+  if (platform === 'linux') {
+    return musl
+      ? [`${cpu}-unknown-linux-musl`, `${cpu}-unknown-linux-gnu`]
+      : [`${cpu}-unknown-linux-gnu`, `${cpu}-unknown-linux-musl`];
+  }
+  if (platform === 'win32' && cpu === 'x86_64') {
+    return ['x86_64-pc-windows-msvc'];
+  }
+  return [];
+}
+
+function resolvePublished(
+  pkgs = candidates(),
+  executable = executableFor(),
+  resolveFn = require.resolve
+) {
+  for (const pkg of pkgs) {
+    try {
+      return resolveFn(`${pkg}/${executable}`);
+    } catch {}
+  }
+  return null;
+}
+
+function resolveLocalBuild(
+  crateRoot = path.join(__dirname, '..'),
+  executable = executableFor(),
+  triples = rustTriples()
+) {
+  const workspaceRoot = path.join(crateRoot, '..', '..');
+  for (const root of [workspaceRoot, crateRoot]) {
+    for (const profile of ['release', 'debug']) {
+      for (const candidate of [
+        path.join(root, 'target', profile, executable),
+        ...triples.map(triple => path.join(root, 'target', triple, profile, executable))
+      ]) {
+        if (fs.existsSync(candidate)) {
+          return candidate;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function main() {
+  const binPath = resolvePublished() ?? resolveLocalBuild();
+  if (binPath == null) {
+    process.stderr.write(
+      `${PACKAGE_NAME} could not find its "${candidates()[0]}" binary for ${process.platform} ${process.arch}.\n\n` +
+        'It arrives through optionalDependencies, so `--no-optional` and `--omit=optional` both skip it, ' +
+        'as does copying node_modules from a machine of a different platform; reinstalling on this machine ' +
+        'fixes those. If you are working in the storybook repository, build it instead:\n\n' +
+        '  cargo build --release -p tsdiffer\n'
+    );
+    process.exit(1);
+  }
+
+  run(binPath);
+}
+
+function run(binPath) {
+  const args = process.argv.slice(2);
+
+  // Prefer execve (Node 23.11+, non-Windows) to preserve signals, exit code, and TTY handling.
+  if (typeof process.execve === 'function') {
+    try {
+      process.execve(binPath, [binPath, ...args]);
+    } catch {}
+  }
+
+  const result = require('child_process').spawnSync(binPath, args, {stdio: 'inherit'});
+  if (result.error) {
+    throw result.error;
+  }
+  // Signal death has no exit code of its own; 128 + signal is what a shell reports.
+  process.exit(
+    result.signal ? 128 + require('os').constants.signals[result.signal] : result.status
+  );
+}
+
+if (require.main === module) {
+  main();
+} else {
+  module.exports = {
+    PACKAGE_NAME,
+    BIN_NAME,
+    executableFor,
+    candidates,
+    rustTriples,
+    isMusl,
+    resolvePublished,
+    resolveLocalBuild
+  };
+}

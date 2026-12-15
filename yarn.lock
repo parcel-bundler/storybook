@@ -2065,6 +2065,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@parcel/tsdiffer@workspace:crates/tsdiffer":
+  version: 0.0.0-use.local
+  resolution: "@parcel/tsdiffer@workspace:crates/tsdiffer"
+  bin:
+    tsdiff: bin/tsdiff
+    tsdiffer: bin/tsdiff
+  languageName: unknown
+  linkType: soft
+
 "@parcel/types-internal@npm:2.16.4":
   version: 2.16.4
   resolution: "@parcel/types-internal@npm:2.16.4"

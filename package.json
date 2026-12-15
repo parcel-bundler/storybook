@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "packages/*",
-    "crates/parcel-plugin-*"
+    "crates/parcel-plugin-*",
+    "crates/tsdiffer"
   ],
   "scripts": {
     "storybook": "storybook dev -p 6006 --no-open",
