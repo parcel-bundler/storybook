@@ -36,17 +36,17 @@ Extracts public API snapshots for all publishable packages in a publish-ready wo
 | `-o, --output <dir>`      | `dist/branch-api` | Destination directory for extracted `api.json` trees (replaced on each run).                                         |
 | `--config <path>`         | auto              | Explicit configuration file path.                                                                                    |
 | `--allow-failures`        | `false`           | Report per-package extraction failures on stderr and continue instead of failing (OR'd with config `allowFailures`). |
-| `--max-any-ratio <float>` | `0.5`             | Maximum allowed fraction of top-level exports extracted as bare `any` before failing a package.                      |
+| `--max-any-ratio <float>` | `0.5`             | Maximum allowed fraction of extracted top-level exports degrading to bare `any` across the run before failing.       |
 | `--deny-dropped-exports`  | `false`           | Fail extraction if any package has dropped exports reported by export coverage.                                      |
 | `--timing`                | `false`           | Print per-phase timing breakdown to stderr.                                                                          |
 
 **Behavior:**
 
 - Discovers public workspace packages per [config-and-workspaces.md](config-and-workspaces.md).
+- Fails if no public packages are discovered or if no discovered package has a built declaration entry on disk.
 - Validates `--output` safety before clearing and recreating it.
-- Fails if no discovered package has a built declaration entry on disk.
-- Extracts eligible packages in parallel, skipping packages with no root declarations, failing packages whose declared types entry is missing or whose declarations fail parsing/health/coverage checks (subject to `--allow-failures`).
-- Prints an extraction health summary on stderr.
+- Extracts eligible packages in parallel on worker threads, skipping packages with no root declarations and failing packages whose declared types entry is missing or whose declarations fail parsing (subject to `--allow-failures`).
+- Prints an extraction health summary on stderr and enforces `--max-any-ratio` and `--deny-dropped-exports` over the completed run.
 
 ### 2.3 `compare`
 
@@ -93,6 +93,6 @@ Collects environment and workspace diagnostics as JSON for debugging discrepanci
 
 **Collected fields:**
 
-- Tooling and runtime metadata (OS/arch, binary/extractor stamp, Node/npm versions when available).
+- Tooling and runtime metadata (OS/arch, and Node/npm/rustc versions when available).
 - Git state (branch, HEAD commit, working tree status when inside a git repository).
-- Discovered configuration and per-package declaration entry resolution status and workspace dependency resolution summary.
+- Per-package declaration entry resolution status, workspace dependency resolution details, and aggregate summary counts (with the active configuration summary printed to stderr).

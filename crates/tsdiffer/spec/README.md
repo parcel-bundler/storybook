@@ -9,7 +9,7 @@ This specification defines the observable behavior, contracts, schemas, invarian
 ### System Boundaries
 
 - **Input boundary:** `tsdiff` operates strictly on publish-ready package layouts containing built TypeScript declaration files (`.d.ts`, `.d.mts`, `.d.cts`) and `package.json` manifests.
-- **No build or package orchestration:** `tsdiff` does not compile TypeScript source (`.ts`/`.tsx`), run workspace build scripts, query npm registries, or install packages. Acquiring and staging packages (whether from a local branch, an older git revision, or published npm tarballs) is the caller's responsibility.
+- **No build or package orchestration:** `tsdiff` does not compile TypeScript source (`.ts`/`.tsx`), run workspace build scripts, invoke package managers, query npm registries, or install packages. Acquiring and staging packages (whether from a local branch, an older git revision, or published npm tarballs) is the caller's responsibility.
 - **Symmetric extraction:** Local branches, historical git checkouts, and staged published packages all pass through the same declaration resolution, extraction, snapshot, and diffing pipeline.
 
 ## 2. Architecture and Pipeline
@@ -17,9 +17,9 @@ This specification defines the observable behavior, contracts, schemas, invarian
 `tsdiff` is organized into six functional subsystems that form a linear pipeline from workspace inputs to diff reports:
 
 ```text
-  Workspace / Published Tarballs
-                │
-                ▼
+  Publish-Ready Workspace
+            │
+            ▼
   ┌──────────────────────────────────┐
   │ 1. Config & Workspace Discovery  │  Load tsdiff.json; enumerate packages
   └──────────────────────────────────┘

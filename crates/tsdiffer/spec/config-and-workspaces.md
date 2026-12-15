@@ -10,7 +10,7 @@ Configuration is optional. When resolving configuration for a repository root:
 2. Otherwise, `tsdiff` checks the repository root for `tsdiff.json` first, then `.tsdiff.json`.
 3. If neither file exists, default configuration values are used.
 
-When comparing two git revisions, callers should pass the same configuration to both extractions so changes to workspace or exclusion configuration do not appear as added or removed packages.
+When comparing two snapshots (such as two git revisions or published packages against a local branch), callers should pass the same configuration to both extractions so changes to workspace or exclusion configuration do not appear as added or removed packages.
 
 ## 2. Configuration Schema
 
@@ -48,7 +48,7 @@ Workspace discovery enumerates packages under a repository root.
 
 `tsdiff` enumerates packages in-process by expanding workspace glob patterns determined in priority order (without shelling out to any package manager):
 
-1. `workspaces` from `tsdiff.json` (if configured).
+1. `workspaces` from the active config file (`tsdiff.json`, `.tsdiff.json`, or `--config`, if configured).
 2. `workspaces` from the root `package.json`, accepting either a string array (`["packages/*"]`) or an object with a `packages` array (`{"packages": ["packages/*"]}`).
 3. `packages:` list entries from `pnpm-workspace.yaml` at the repository root.
 4. `["packages/*", "packages/*/*"]` if a `packages/` directory exists at the repository root.
@@ -58,7 +58,7 @@ Workspace discovery enumerates packages under a repository root.
 
 - **Negation:** Any pattern in `workspaces` starting with `!` is stripped of `!` and added to the exclusion list rather than treated as an inclusion glob.
 - **Directory exclusions:** An exclusion pattern ending in `/**` matches both descendants and the directory prefix itself (for example, `packages/dev/**` excludes `packages/dev` as well as `packages/dev/tsdiff`).
-- **Invalid globs:** An invalid exclusion glob emits a warning on stderr and is ignored rather than aborting discovery.
+- **Invalid globs:** An invalid workspace or exclusion glob emits a warning on stderr and is ignored rather than aborting discovery.
 - **Ignored trees:** Glob expansion ignores `node_modules` and `.git` directories.
 - **Manifest validation:** Each candidate workspace directory must contain a readable `package.json` with a string `name` field to be discovered.
 - **Private packages:** Packages with `"private": true` in `package.json` are excluded by default. Commands that support `--include-private` (such as `inspect`) include them when requested.

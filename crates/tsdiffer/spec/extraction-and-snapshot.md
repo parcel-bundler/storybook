@@ -131,7 +131,7 @@ For each extracted package snapshot, `tsdiff` computes:
 - `unsupported`: Map of unknown node kind → occurrence count across the snapshot.
 - `syntaxMarkers`: Count of undecoded internal syntax markers remaining anywhere in the snapshot.
 
-**Failure threshold:** If `exports > 0` and `anyExports / exports > max_any_ratio` (default `0.5`, configurable via `--max-any-ratio`), extraction fails for that package (honoring `--allow-failures`).
+**Failure threshold:** Across all extracted packages in a run, if `exports > 0` and `anyExports / exports > max_any_ratio` (default `0.5`, configurable via `--max-any-ratio`), extraction fails after writing the snapshots.
 
 ### Export Coverage Audit
 
