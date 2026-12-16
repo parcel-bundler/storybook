@@ -249,8 +249,11 @@ impl<'a, G: BundleGraph> Packager<'a, G> {
     self.key_stack.push(key);
     let cycle = !self.visiting.insert((asset, type_id.0));
     let node = if cycle {
-      // Circular reference: emit a link if the type has an id.
-      cycle_link(ty).unwrap_or_else(|| self.visit_children(asset, ty))
+      // Circular reference: emit a link if the type has an id. Anonymous
+      // types have no id, and re-walking their children would recurse
+      // forever (e.g. a type parameter whose constraint references itself),
+      // so emit a placeholder instead.
+      cycle_link(ty).unwrap_or_else(|| cycle_fallback(ty))
     } else {
       self.visit_children(asset, ty)
     };
@@ -754,6 +757,21 @@ fn cycle_link(ty: &Type) -> Option<Node> {
       Some(Node::new(NodeKind::Link { id: id.clone() }))
     }
     _ => None,
+  }
+}
+
+/// Builds a placeholder for a circular anonymous type, whose children are
+/// already being materialized and so cannot be re-walked. A type parameter
+/// keeps its name (it renders as an identifier at use sites); anything else
+/// degrades to `unknown`.
+fn cycle_fallback(ty: &Type) -> Node {
+  match ty {
+    Type::TypeParameter { name, .. } => Node::new(NodeKind::TypeParameter {
+      name: name.clone(),
+      constraint: None,
+      default: None,
+    }),
+    _ => Node::new(NodeKind::Unknown),
   }
 }
 
