@@ -162,6 +162,16 @@ mod advanced {
       "export interface Tree {\n  value: number;\n  child: Tree;\n}"
     ));
   }
+
+  #[test]
+  fn self_referential_type_parameter_constraint() {
+    // A type parameter whose constraint references the parameter itself. The
+    // packager must terminate and emit a placeholder rather than recurse
+    // forever (regression test for a stack overflow in the prebuilt plugin).
+    assert_json_snapshot!(package_one(
+      "type Constraint<S> = { a: S };\nexport type Fn<T> = {\n  <S extends Constraint<S> = Constraint<T> >(s: S): T;\n};"
+    ));
+  }
 }
 
 mod identifiers {

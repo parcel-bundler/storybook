@@ -1,0 +1,122 @@
+---
+source: crates/ts-doc/tests/package.rs
+assertion_line: 171
+expression: "package_one(\"type Constraint<S> = { a: S };\\nexport type Fn<T> = {\\n  <S extends Constraint<S> = Constraint<T> >(s: S): T;\\n};\")"
+---
+{
+  "exports": {
+    "Fn": {
+      "type": "link",
+      "id": "/test/src/index.tsx:Fn"
+    }
+  },
+  "links": {
+    "/test/src/index.tsx:Fn": {
+      "type": "alias",
+      "id": "/test/src/index.tsx:Fn",
+      "name": "Fn",
+      "value": {
+        "type": "object",
+        "properties": {
+          "": {
+            "type": "method",
+            "name": "",
+            "value": {
+              "type": "function",
+              "id": null,
+              "name": null,
+              "parameters": [
+                {
+                  "type": "parameter",
+                  "name": "s",
+                  "value": {
+                    "type": "identifier",
+                    "name": "S"
+                  },
+                  "optional": false,
+                  "rest": false
+                }
+              ],
+              "return": {
+                "type": "identifier",
+                "name": "T"
+              },
+              "typeParameters": [
+                {
+                  "type": "typeParameter",
+                  "name": "S",
+                  "constraint": {
+                    "type": "application",
+                    "base": {
+                      "type": "link",
+                      "id": "/test/src/index.tsx:Constraint"
+                    },
+                    "typeParameters": [
+                      {
+                        "type": "identifier",
+                        "name": "S"
+                      }
+                    ]
+                  },
+                  "default": {
+                    "type": "application",
+                    "base": {
+                      "type": "link",
+                      "id": "/test/src/index.tsx:Constraint"
+                    },
+                    "typeParameters": [
+                      {
+                        "type": "identifier",
+                        "name": "T"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "default": null,
+            "static": false,
+            "abstract": false
+          }
+        }
+      },
+      "typeParameters": [
+        {
+          "type": "typeParameter",
+          "name": "T",
+          "constraint": null,
+          "default": null
+        }
+      ]
+    },
+    "/test/src/index.tsx:Constraint": {
+      "type": "alias",
+      "id": "/test/src/index.tsx:Constraint",
+      "name": "Constraint",
+      "value": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "property",
+            "name": "a",
+            "indexType": null,
+            "value": {
+              "type": "identifier",
+              "name": "S"
+            },
+            "optional": false,
+            "default": null
+          }
+        }
+      },
+      "typeParameters": [
+        {
+          "type": "typeParameter",
+          "name": "S",
+          "constraint": null,
+          "default": null
+        }
+      ]
+    }
+  }
+}
